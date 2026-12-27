@@ -658,6 +658,7 @@ All plots in `benchmarks/results/plots_fused/` · capacity math in `src/models/r
 
 ### Harness
 
+- [29]: https://claude.dev/ | claude.dev blogs — agent harness and engineering essays (read regularly)
 - [5]: https://martinfowler.com/articles/harness-engineering.html | Harness engineering for coding agent users - by Birgitta Böckeler
 - [6]: https://youtu.be/C_GG5g38vLU?si=RaptRWbS-27f7r78 | Harnesses in AI: A Deep Dive - by Tejas Kumar (IBM)
 - [7]: https://youtu.be/tYchws8hpd8?si=pcI1PIS1qqmmSLIX | AI Harness Engineering - Forward Deployed Engineering Tutorial - by YouTube

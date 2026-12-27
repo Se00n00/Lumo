@@ -168,6 +168,10 @@ A Tauri desktop client, FastAPI backend, and XDG-managed local state keep the lo
 ```
 
 
+## References
+
+- [claude.dev](https://claude.dev/) — agent harness and engineering blogs (full reading list: [docs/guide.md#references](docs/guide.md#references)).
+
 ## Feedback
 
 - **In the app:** open **Settings → Feedback** to report a bug or request a feature.

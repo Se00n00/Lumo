@@ -45,6 +45,10 @@ with plain `if`s instead of catching your own coercions. The only
 tries allowed are import guards and one boundary guard per tool
 function (so it returns `error: ...` instead of raising).
 
+## Reading
+
+Keep reading the [claude.dev](https://claude.dev/) blogs — revisit them regularly, especially before agent/harness design changes.
+
 ## Commits
 
 Never commit or push unless the user explicitly asks. And even then:
