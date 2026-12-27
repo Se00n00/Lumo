@@ -805,13 +805,16 @@ export function App() {
     return `VRAM ${(m.vram.allocated_mb / 1024).toFixed(1)}/${(m.vram.total_mb / 1024).toFixed(1)}G · GPU ${Math.round(m.gpu_util)}% · ${fmtDur(m.uptime_s)}`;
   }
 
-  // zoom is disabled app-wide (Tauri zoomHotkeysEnabled=false covers the
-  // desktop shell; these cover the browser preview)
+  // zoom is disabled app-wide (Tauri shell clamps the webview zoom level; these
+  // cover the browser preview and any webview-level gesture paths)
   function noZoomWheel(e: WheelEvent): void {
-    if (e.ctrlKey) e.preventDefault();
+    if (e.ctrlKey || e.metaKey) e.preventDefault();
   }
   function noZoomKeys(e: KeyboardEvent): void {
     if ((e.ctrlKey || e.metaKey) && ["+", "-", "=", "0"].includes(e.key)) e.preventDefault();
+  }
+  function noZoomGesture(e: Event): void {
+    e.preventDefault();
   }
 
   const SHORTCUTS: { label: string; keys: string[] }[] = [
@@ -1724,8 +1727,10 @@ export function App() {
     // Defer history loading until after the first render pass, otherwise
     // the initial Show/transcript effects swallow the restored messages.
     if (restoredSid) window.setTimeout(() => void switchRecent(restoredSid), 0);
-    window.addEventListener("wheel", noZoomWheel, { passive: false });
-    window.addEventListener("keydown", noZoomKeys);
+    window.addEventListener("wheel", noZoomWheel, { passive: false, capture: true });
+    window.addEventListener("keydown", noZoomKeys, { capture: true });
+    window.addEventListener("gesturestart", noZoomGesture, { passive: false });
+    window.addEventListener("gesturechange", noZoomGesture, { passive: false });
     window.addEventListener("keydown", onGlobalKeys);
     if (getAPI()) {
       void refresh();
@@ -1755,8 +1760,10 @@ export function App() {
     } catch {
       /* ignore */
     }
-    window.removeEventListener("wheel", noZoomWheel);
-    window.removeEventListener("keydown", noZoomKeys);
+    window.removeEventListener("wheel", noZoomWheel, { capture: true });
+    window.removeEventListener("keydown", noZoomKeys, { capture: true });
+    window.removeEventListener("gesturestart", noZoomGesture);
+    window.removeEventListener("gesturechange", noZoomGesture);
     window.removeEventListener("keydown", onGlobalKeys);
     sock.close();
   });

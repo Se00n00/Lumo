@@ -41,6 +41,59 @@ pub fn run() {
             eprintln!("backend start failed: {err}");
         }
         app.manage(state);
+        #[cfg(any(
+            target_os = "linux",
+            target_os = "dragonfly",
+            target_os = "freebsd",
+            target_os = "openbsd",
+            target_os = "netbsd"
+        ))]
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.with_webview(|webview| {
+                use gtk::gdk;
+                use gtk::prelude::{WidgetExt, WidgetExtManual};
+                use gtk::glib;
+                use webkit2gtk::WebViewExt;
+
+                let view = webview.inner();
+                view.set_zoom_level(1.0);
+                view.connect_zoom_level_notify(|view| {
+                    if (view.zoom_level() - 1.0).abs() > f64::EPSILON {
+                        view.set_zoom_level(1.0);
+                    }
+                });
+                view.add_events(
+                    gdk::EventMask::TOUCHPAD_GESTURE_MASK
+                        | gdk::EventMask::SCROLL_MASK
+                        | gdk::EventMask::SMOOTH_SCROLL_MASK
+                        | gdk::EventMask::KEY_PRESS_MASK,
+                );
+                view.connect_event(|_, event| {
+                    let zoom_key = matches!(
+                        event.keyval(),
+                        Some(0x2b | 0x2d | 0x3d | 0x30 | 0xffab | 0xffad | 0xffb0)
+                    );
+                    let modifiers = event
+                        .state()
+                        .map(|state| {
+                            state
+                                .intersects(gdk::ModifierType::CONTROL_MASK | gdk::ModifierType::META_MASK)
+                        })
+                        .unwrap_or(false);
+                    let block = match event.event_type() {
+                        gdk::EventType::TouchpadPinch => true,
+                        gdk::EventType::Scroll => modifiers,
+                        gdk::EventType::KeyPress => modifiers && zoom_key,
+                        _ => false,
+                    };
+                    if block {
+                        glib::Propagation::Stop
+                    } else {
+                        glib::Propagation::Proceed
+                    }
+                });
+            });
+        }
         Ok(())
     });
     let app = builder
