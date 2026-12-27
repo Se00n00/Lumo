@@ -468,6 +468,13 @@ export async function saveProfile(profile: UserProfile): Promise<{ kind: string;
   return json(r);
 }
 
+export type UpdateAsset = {
+  name: string;
+  url: string;
+  size?: number;
+  kind: string;
+};
+
 export type UpdateInfo = {
   kind: string;
   current: string;
@@ -475,6 +482,9 @@ export type UpdateInfo = {
   tag?: string;
   update_available?: boolean;
   url?: string;
+  download_url?: string;
+  download_name?: string;
+  assets?: UpdateAsset[];
   name?: string;
   notes?: string;
   published_at?: string;

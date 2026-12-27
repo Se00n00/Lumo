@@ -1,12 +1,12 @@
 /**
  * Settings update panel: shows the running version, checks the latest
- * GitHub release on demand, and opens the release page in the browser.
+ * GitHub release on demand, and downloads the OS installer (or release page).
  */
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Show, createSignal, onMount } from "solid-js";
 import { checkUpdate, type UpdateInfo } from "../api/client.js";
 
-const RELEASES = "https://github.com/Se00n00/Lumo/releases";
+const RELEASES = "https://github.com/Se00n00/Lumo/releases/latest";
 
 export function UpdatePanel() {
   const [info, setInfo] = createSignal<UpdateInfo | null>(null);
@@ -37,6 +37,9 @@ export function UpdatePanel() {
 
   onMount(() => void check(false));
 
+  const latestVersion = () => (info()?.latest ? `v${info()?.latest}` : "latest");
+  const downloadUrl = () => info()?.download_url || info()?.url || RELEASES;
+
   return (
     <div class="space-y-2">
       <div class="flex items-center justify-between gap-2 rounded-xl bg-white/[0.03] px-3 py-2 ring-1 ring-white/10">
@@ -50,22 +53,34 @@ export function UpdatePanel() {
           {busy() ? "Checking…" : "Check for updates"}
         </button>
       </div>
-      <Show when={info()?.update_available}>
+      <Show when={info()?.kind === "ok"}>
         <button
           type="button"
-          onClick={() => void getUpdate(info()?.url ?? RELEASES)}
+          onClick={() => void getUpdate(downloadUrl())}
           class="w-full rounded-xl bg-emerald-500/15 px-3 py-2.5 text-[11px] text-emerald-200 ring-1 ring-emerald-400/30 transition hover:bg-emerald-500/25"
         >
-          Get new app update · v{info()?.latest}
+          {info()?.update_available
+            ? `Download update · ${latestVersion()}`
+            : `Download latest version · ${latestVersion()}`}
         </button>
-        <Show when={info()?.notes}>
-          <p class="max-h-24 overflow-y-auto whitespace-pre-wrap rounded-xl bg-white/[0.02] px-3 py-2 text-[11px] text-white/45 ring-1 ring-white/10">
-            {info()?.notes}
+        <Show when={info()?.download_name}>
+          <p class="truncate px-1 font-mono text-[10px] text-white/35" title={info()?.download_name}>
+            {info()?.download_name}
           </p>
         </Show>
-      </Show>
-      <Show when={info()?.kind === "ok" && !info()?.update_available}>
-        <p class="text-[11px] text-white/45">You're on the latest release.</p>
+        <Show when={info()?.update_available}>
+          <p class="px-1 text-[11px] text-amber-200/85">
+            Update available — you're on v{info()?.current}.
+          </p>
+          <Show when={info()?.notes}>
+            <p class="max-h-24 overflow-y-auto whitespace-pre-wrap rounded-xl bg-white/[0.02] px-3 py-2 text-[11px] text-white/45 ring-1 ring-white/10">
+              {info()?.notes}
+            </p>
+          </Show>
+        </Show>
+        <Show when={!info()?.update_available}>
+          <p class="px-1 text-[11px] text-white/45">You're on the latest release.</p>
+        </Show>
       </Show>
       <Show when={note()}>
         <p class="text-[11px] text-amber-300/80">{note()}</p>

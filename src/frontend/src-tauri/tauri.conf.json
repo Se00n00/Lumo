@@ -32,6 +32,18 @@
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
     "macOS": {
       "minimumSystemVersion": "14.0"
+    },
+    "category": "DeveloperTool",
+    "shortDescription": "Local-first AI agent for voice, terminal and files",
+    "longDescription": "Lumo is a local-first desktop AI agent that chats, runs terminal tasks, cites and edits files, and talks with you using local speech models.",
+    "homepage": "https://github.com/Se00n00/Lumo",
+    "linux": {
+      "deb": {
+        "desktopTemplate": "linux/lumo.desktop"
+      },
+      "rpm": {
+        "desktopTemplate": "linux/lumo.desktop"
+      }
     }
   }
 }

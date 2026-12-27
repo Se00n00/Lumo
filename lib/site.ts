@@ -13,16 +13,7 @@ export const THEME_COLORS: Record<Theme, string> = {
   midnight: "#070B12"
 };
 
-const RELEASE_V001 =
-  "https://github.com/Se00n00/Lumo/releases/download/v0.0.1";
-
 export const DOWNLOAD_LINKS = {
-  linuxAppImage: `${RELEASE_V001}/Lumo_0.0.1_amd64.AppImage`,
-  linuxDeb: `${RELEASE_V001}/Lumo_0.0.1_amd64.deb`,
-  linuxRpm: `${RELEASE_V001}/Lumo-0.0.1-1.x86_64.rpm`,
-  macosArm64: `${RELEASE_V001}/Lumo_0.0.1_aarch64.dmg`,
-  windows: `${RELEASE_V001}/Lumo_0.0.1_x64-setup.exe`,
-  iosIpa: `${RELEASE_V001}/Lumo_0.0.1_unsigned.ipa`,
   iosGuide: "https://github.com/Se00n00/Lumo/blob/main/docs/mobile.md#ios",
   androidGuide: "https://github.com/Se00n00/Lumo/blob/main/docs/mobile.md",
   sourceGuide: "https://github.com/Se00n00/Lumo/blob/main/docs/guide.md",

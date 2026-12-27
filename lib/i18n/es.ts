@@ -191,6 +191,8 @@ const es = {
   "dl.winName": "Windows 10 / 11",
   "dl.winMeta": "x64 · .exe · 251 MB",
   "dl.winCta": "Descargar .exe",
+  "dl.latestCta": "Descargar la última versión",
+  "dl.allReleases": "Todas las versiones",
   "dl.iosTag": "iOS",
   "dl.iosName": "Compañero iOS",
   "dl.iosMeta": "Compilación con Xcode · pareja por LAN",

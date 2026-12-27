@@ -3,8 +3,15 @@ Download slide for the Lumo sticky tour: Linux packages (AppImage, .deb,
 .rpm), macOS (Apple silicon), Windows, plus iOS and Android companion links.
 */
 
-import type { JSX } from "react";
+import { useEffect, useState, type JSX } from "react";
 import type { Translate } from "@/lib/i18n";
+import {
+  assetUrl,
+  detectPlatform,
+  pickDownload,
+  type LatestRelease,
+  type ReleaseAssetKind
+} from "@/lib/releases";
 import { DOWNLOAD_LINKS } from "@/lib/site";
 
 interface DownloadSlideProps {
@@ -13,6 +20,30 @@ interface DownloadSlideProps {
 
 /** Render the desktop platform cards and phone companion panel. */
 export default function DownloadSlide({ t }: DownloadSlideProps): JSX.Element {
+  const [release, setRelease] = useState<LatestRelease | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/releases/latest")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: LatestRelease | null) => {
+        if (active && data?.ok) setRelease(data);
+      })
+      .catch(() => {
+        /* keep release-page fallbacks when the lookup fails */
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const assetHref = (kind: ReleaseAssetKind): string =>
+    assetUrl(release, kind) || release?.url || DOWNLOAD_LINKS.releases;
+  const latestHref = (): string =>
+    pickDownload(release, detectPlatform()) || release?.url || DOWNLOAD_LINKS.releases;
+  const latestLabel = (): string =>
+    release ? `${t("dl.latestCta")} · v${release.version}` : t("dl.latestCta");
+
   return (
     <div className="dl-slide">
       <div className="dl-slide-head">
@@ -26,7 +57,27 @@ export default function DownloadSlide({ t }: DownloadSlideProps): JSX.Element {
             <span className="download-title-dim">{t("download.titleB")}</span>
           </h2>
         </div>
-        <p className="download-lede">{t("download.lede")}</p>
+        <div className="dl-head-side">
+          <p className="download-lede">{t("download.lede")}</p>
+          <div className="dl-latest-row">
+            <a className="btn btn-primary dl-latest-btn" href={latestHref()} rel="noopener">
+              <svg className="icon" aria-hidden="true">
+                <use href="#i-download" />
+              </svg>
+              <span>{latestLabel()}</span>
+            </a>
+            <a
+              className="text-link dl-all-releases"
+              href={release?.url || DOWNLOAD_LINKS.releases}
+              rel="noopener"
+            >
+              <span>{t("dl.allReleases")}</span>
+              <svg className="icon" aria-hidden="true">
+                <use href="#i-arrow-up-right" />
+              </svg>
+            </a>
+          </div>
+        </div>
       </div>
 
       <div className="dl-slide-grid">
@@ -43,19 +94,19 @@ export default function DownloadSlide({ t }: DownloadSlideProps): JSX.Element {
             <h3>{t("dl.linuxName")}</h3>
             <p className="dl-meta mono">{t("dl.linuxMeta")}</p>
             <div className="dl-pkgs" role="group" aria-label={t("dl.linuxCta")}>
-              <a className="dl-pkg" href={DOWNLOAD_LINKS.linuxAppImage} rel="noopener">
+              <a className="dl-pkg" href={assetHref("appimage")} rel="noopener">
                 <svg className="icon" aria-hidden="true">
                   <use href="#i-download" />
                 </svg>
                 <span>AppImage</span>
               </a>
-              <a className="dl-pkg" href={DOWNLOAD_LINKS.linuxDeb} rel="noopener">
+              <a className="dl-pkg" href={assetHref("deb")} rel="noopener">
                 <svg className="icon" aria-hidden="true">
                   <use href="#i-download" />
                 </svg>
                 <span>.deb</span>
               </a>
-              <a className="dl-pkg" href={DOWNLOAD_LINKS.linuxRpm} rel="noopener">
+              <a className="dl-pkg" href={assetHref("rpm")} rel="noopener">
                 <svg className="icon" aria-hidden="true">
                   <use href="#i-download" />
                 </svg>
@@ -76,7 +127,7 @@ export default function DownloadSlide({ t }: DownloadSlideProps): JSX.Element {
             <h3>{t("dl.macName")}</h3>
             <p className="dl-meta mono">{t("dl.macMeta")}</p>
             <div className="dl-pkgs" role="group" aria-label={t("dl.macCta")}>
-              <a className="dl-pkg" href={DOWNLOAD_LINKS.macosArm64} rel="noopener">
+              <a className="dl-pkg" href={assetHref("dmg")} rel="noopener">
                 <svg className="icon" aria-hidden="true">
                   <use href="#i-download" />
                 </svg>
@@ -98,7 +149,7 @@ export default function DownloadSlide({ t }: DownloadSlideProps): JSX.Element {
             <p className="dl-meta mono">{t("dl.winMeta")}</p>
             <a
               className="btn btn-primary dl-btn"
-              href={DOWNLOAD_LINKS.windows}
+              href={assetHref("exe")}
               rel="noopener"
             >
               <svg className="icon" aria-hidden="true">
@@ -122,7 +173,7 @@ export default function DownloadSlide({ t }: DownloadSlideProps): JSX.Element {
             <h3>{t("dl.iosName")}</h3>
             <p className="dl-meta">{t("dl.iosMeta")}</p>
             <div className="dl-mobile-links">
-              <a className="text-link" href={DOWNLOAD_LINKS.iosIpa} rel="noopener">
+              <a className="text-link" href={assetHref("ipa")} rel="noopener">
                 <span>{t("dl.iosCta")}</span>
                 <svg className="icon" aria-hidden="true">
                   <use href="#i-download" />

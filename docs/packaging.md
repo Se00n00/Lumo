@@ -72,6 +72,17 @@ directories to `LD_LIBRARY_PATH` so its dependency pass resolves them. The
 macOS DMG is unsigned; on first launch clear the quarantine flag or allow it
 in System Settings.
 
+Linux packages install a `Lumo` desktop entry with the app icon
+(`Categories=Development;`, plus an app-menu icon) into the application menu; the template
+lives at `src/frontend/src-tauri/linux/lumo.desktop`. For a built binary or
+AppImage that is not installed as a system package, register the current
+user's menu entry with:
+
+```bash
+python packaging/install_linux_desktop.py --binary /path/to/lumo-tauri
+python packaging/install_linux_desktop.py --uninstall
+```
+
 Tauri bundles `backend-dist` as a resource. On launch the Rust shell spawns
 `python -m src.server`, sets `LUMO_PACKAGED=1`, `LUMO_LOCAL_LLM=1`,
 `LUMO_ENABLE_BONSAI=1`, points `HF_HOME` at app data, and stops the child

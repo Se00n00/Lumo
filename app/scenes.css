@@ -2152,6 +2152,31 @@ scenes. Loaded by app/layout.tsx after site.css.
   line-height: 1.55;
 }
 
+.dl-head-side {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.7rem;
+}
+
+.dl-latest-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.85rem;
+}
+
+.dl-latest-btn {
+  gap: 0.45rem;
+  padding: 0.62rem 0.95rem;
+  font-size: 0.8rem;
+}
+
+.dl-all-releases {
+  font-size: 0.72rem;
+}
+
 .dl-slide-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(230px, 0.72fr);

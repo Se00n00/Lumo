@@ -191,6 +191,8 @@ const ja = {
   "dl.winName": "Windows 10 / 11",
   "dl.winMeta": "x64 · .exe · 251 MB",
   "dl.winCta": ".exe をダウンロード",
+  "dl.latestCta": "最新版をダウンロード",
+  "dl.allReleases": "すべてのリリース",
   "dl.iosTag": "iOS",
   "dl.iosName": "iOS コンパニオン",
   "dl.iosMeta": "Xcode でソースからビルド · LAN でペアリング",

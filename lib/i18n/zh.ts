@@ -191,6 +191,8 @@ const zh = {
   "dl.winName": "Windows 10 / 11",
   "dl.winMeta": "x64 · .exe · 251 MB",
   "dl.winCta": "下载 .exe",
+  "dl.latestCta": "下载最新版本",
+  "dl.allReleases": "所有版本",
   "dl.iosTag": "iOS",
   "dl.iosName": "iOS 伴侣",
   "dl.iosMeta": "需用 Xcode 从源码构建 · 局域网配对",
