@@ -2604,15 +2604,7 @@ body {
 }
 .app-shell.theme-hyde .theme-wallpaper-hyde {
   background-color: #0b0e15;
-}
-.app-shell.theme-hyde .theme-wallpaper-hyde::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgba(6, 8, 14, 0.55) 0%, rgba(6, 8, 14, 0.28) 45%, rgba(6, 8, 14, 0.62) 100%);
-}
-.app-shell.theme-hyde.theme-light .theme-wallpaper-hyde::after {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.58) 0%, rgba(255, 255, 255, 0.4) 45%, rgba(255, 255, 255, 0.66) 100%);
+  filter: brightness(var(--hyde-brightness, 1));
 }
 .app-shell.theme-hyde .bub-you {
   background: var(--ui-accent) !important;
@@ -2825,6 +2817,170 @@ body {
 }
 .theme-light .theme-card[aria-pressed="true"] .theme-card-name {
   color: #10162a;
+}
+.theme-downloads {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.theme-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 2px 0;
+}
+.theme-section-title {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.72);
+}
+.theme-light .theme-section-title {
+  color: rgba(20, 26, 46, 0.72);
+}
+.theme-download-card {
+  cursor: default;
+}
+.theme-progress {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 8px;
+  background: rgba(6, 8, 14, 0.62);
+  color: #fff;
+  pointer-events: none;
+}
+.theme-progress-label {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+}
+.theme-progress-track {
+  width: 62%;
+  height: 3px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.22);
+}
+.theme-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #fff;
+  transition: width 180ms linear;
+}
+.theme-download-desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  padding: 0 2px;
+  font-size: 10px;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.45);
+}
+.theme-light .theme-download-desc {
+  color: rgba(20, 26, 46, 0.5);
+}
+.theme-download-btn,
+.theme-remove-btn {
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--ui-accent-soft, rgba(56, 189, 248, 0.15));
+  color: var(--ui-accent-text, #7dd3fc);
+  font-size: 11px;
+  line-height: 1.25;
+  cursor: pointer;
+  transition: background-color 150ms ease, opacity 150ms ease;
+}
+.theme-download-btn:hover:not(:disabled),
+.theme-remove-btn:hover:not(:disabled) {
+  background: var(--ui-accent-border, rgba(56, 189, 248, 0.35));
+}
+.theme-download-btn:disabled,
+.theme-remove-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.theme-download-btn:focus-visible,
+.theme-remove-btn:focus-visible {
+  outline: 2px solid var(--ui-accent-ring, rgba(56, 189, 248, 0.6));
+  outline-offset: 2px;
+}
+.hyde-local-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+}
+.theme-light .theme-download-btn,
+.theme-light .theme-remove-btn {
+  background: var(--ui-accent-soft, rgba(20, 60, 140, 0.1));
+  color: var(--ui-accent-text, #1c3d7a);
+}
+.hyde-local-row .theme-remove-btn {
+  width: auto;
+  flex: none;
+}
+.theme-error {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: #fca5a5;
+  background: rgba(248, 113, 113, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(248, 113, 113, 0.3);
+}
+.theme-light .theme-error {
+  color: #b91c1c;
+  background: rgba(220, 38, 38, 0.08);
+}
+
+.hyde-brightness {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.035);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+}
+.theme-light .hyde-brightness {
+  background: rgba(255, 255, 255, 0.6);
+  box-shadow: inset 0 0 0 1px rgba(20, 30, 60, 0.12);
+}
+.hyde-brightness-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+}
+.hyde-brightness-value {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.72);
+}
+.theme-light .hyde-brightness-value {
+  color: rgba(20, 26, 46, 0.72);
+}
+.hyde-brightness-range {
+  width: 100%;
+  height: 4px;
+  margin: 0;
+  accent-color: var(--ui-accent, #38bdf8);
+  cursor: pointer;
 }
 
 /* HyDE wallpaper strip under the selected theme */

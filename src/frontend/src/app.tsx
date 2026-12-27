@@ -17,8 +17,8 @@ import { ReactVoiceMode } from "./components/ReactVoiceMode.js";
 import { SAMPLES, SAMPLE_CONVERSATION, SAMPLE_NAMES } from "./components/samples.js";
 import { suggestFollowUps } from "./components/suggestions.js";
 import { SettingsPanel } from "./components/SettingsPanel.js";
-import { ThemePanel, hydeThemeId, hydeThemeName, modeById, themeLabel, type ModeName, type ThemeId } from "./components/ThemePanel.js";
-import { contrastInk, fetchHydeCatalog, hexToRgb, hydeWallpaperUrl, type HydeCatalog } from "./api/hyde.js";
+import { HYDE_BRIGHTNESS, ThemePanel, hydeThemeId, hydeThemeName, modeById, themeLabel, type ModeName, type ThemeId } from "./components/ThemePanel.js";
+import { contrastInk, fetchHydeAvailable, fetchHydeCatalog, fetchHydeDownloads, hexToRgb, hydeWallpaperUrl, removeHydeTheme, startHydeDownload, type HydeAvailableTheme, type HydeCatalog, type HydeDownloadJob } from "./api/hyde.js";
 import { WarpOrb } from "./components/WarpOrb.js";
 import { TurnSocket, fetchHistory, fetchTitle, getAPI, getBrain, getMetrics, getModel, getToken, isMobile, saveCot, setAPI, stt, switchBrain, switchModel, type Legs, type Metrics, type TurnEvent } from "./api/client.js";
 import { OpenCodeClient, OpenCodeStore, type OpenCodeMessage } from "./api/opencode.js";
@@ -71,6 +71,17 @@ function loadHydeWallpaper(): string {
   } catch {
     return "";
   }
+}
+
+/** Saved HyDE wallpaper brightness percent, clamped to the slider range. */
+function loadHydeBrightness(): number {
+  try {
+    const saved = Number(localStorage.getItem("lumo.hydeBrightness"));
+    if (saved >= HYDE_BRIGHTNESS.min && saved <= HYDE_BRIGHTNESS.max) return Math.round(saved);
+  } catch {
+    /* storage unavailable */
+  }
+  return HYDE_BRIGHTNESS.default;
 }
 
 /** Whether the first-run welcome tour was already finished or skipped. */
@@ -365,7 +376,13 @@ export function App() {
   const [mode, setMode] = createSignal<ModeName>(loadMode());
   const [theme, setTheme] = createSignal<ThemeId>(loadTheme());
   const [hydeCatalog, setHydeCatalog] = createSignal<HydeCatalog | null>(null);
+  const [hydeAvailable, setHydeAvailable] = createSignal<HydeAvailableTheme[]>([]);
+  const [hydeDownloads, setHydeDownloads] = createSignal<Record<string, HydeDownloadJob>>({});
+  const [hydeBusy, setHydeBusy] = createSignal("");
+  const [hydeError, setHydeError] = createSignal("");
   const [hydeWallpaper, setHydeWallpaper] = createSignal(loadHydeWallpaper());
+  const [hydeBrightness, setHydeBrightness] = createSignal(loadHydeBrightness());
+  let hydePollTimer: number | undefined;
   const [onboardingOpen, setOnboardingOpen] = createSignal(!loadOnboarded());
 
   /** Open one back-panel section below the bar, or close it when active. */
@@ -446,10 +463,11 @@ export function App() {
     }
   }
 
-  /** Hydrate the installed HyDE catalog and clamp the active selection to it. */
+  /** Hydrate the installed HyDE catalog and gallery list, clamping selection. */
   async function refreshHyde(): Promise<void> {
-    const catalog = await fetchHydeCatalog();
+    const [catalog, available] = await Promise.all([fetchHydeCatalog(), fetchHydeAvailable()]);
     setHydeCatalog(catalog);
+    setHydeAvailable(available?.themes ?? []);
     if (!catalog || catalog.themes.length === 0) return;
     if (!theme().startsWith("hyde:")) return;
     const wanted = hydeThemeName(theme());
@@ -475,6 +493,102 @@ export function App() {
   function chooseHydeWallpaper(name: string): void {
     setHydeWallpaper(name);
     persistAppearance("lumo.hydeWallpaper", name);
+  }
+
+  /** Set HyDE wallpaper brightness percent and persist the user choice. */
+  function chooseHydeBrightness(value: number): void {
+    const next = Math.max(
+      HYDE_BRIGHTNESS.min,
+      Math.min(HYDE_BRIGHTNESS.max, Math.round(value)),
+    );
+    setHydeBrightness(next);
+    persistAppearance("lumo.hydeBrightness", String(next));
+  }
+
+  /** Stop polling theme download jobs. */
+  function stopHydePoll(): void {
+    if (hydePollTimer !== undefined) {
+      window.clearInterval(hydePollTimer);
+      hydePollTimer = undefined;
+    }
+  }
+
+  /** Poll backend theme download jobs until every active one finishes. */
+  async function pollHydeDownloads(): Promise<void> {
+    const active = Object.values(hydeDownloads()).filter(
+      (job) => job.state !== "done" && job.state !== "error",
+    );
+    if (active.length === 0) {
+      stopHydePoll();
+      return;
+    }
+    const payload = await fetchHydeDownloads();
+    if (!payload) return;
+    const merged: Record<string, HydeDownloadJob> = { ...hydeDownloads() };
+    const doneNames: string[] = [];
+    let failed = "";
+    for (const job of Object.values(merged)) {
+      if (job.state === "done" || job.state === "error") continue;
+      const remote = payload.downloads[job.name];
+      if (!remote) continue;
+      merged[job.name] = { ...job, ...remote };
+      if (remote.state === "done") doneNames.push(job.name);
+      if (remote.state === "error") failed = remote.message || `Could not download ${job.name}`;
+    }
+    for (const [name, job] of Object.entries(merged)) {
+      if (job.state === "error") delete merged[name];
+    }
+    if (failed) setHydeError(failed);
+    if (doneNames.length > 0) {
+      await refreshHyde();
+      for (const name of doneNames) delete merged[name];
+    }
+    setHydeDownloads(merged);
+    if (!Object.values(merged).some((job) => job.state !== "done")) {
+      stopHydePoll();
+      const last = doneNames[doneNames.length - 1];
+      if (last) chooseTheme(hydeThemeId(last));
+    }
+  }
+
+  /** Start one HyDE gallery download; several themes may download at once. */
+  async function downloadTheme(name: string): Promise<void> {
+    const existing = hydeDownloads()[name];
+    if (existing && existing.state !== "done" && existing.state !== "error") return;
+    setHydeError("");
+    setHydeDownloads((cur) => ({
+      ...cur,
+      [name]: { name, state: "starting", percent: 0, received: 0, total: 0, message: "" },
+    }));
+    const result = await startHydeDownload(name);
+    if (result.kind !== "started") {
+      setHydeDownloads((cur) => {
+        const next = { ...cur };
+        delete next[name];
+        return next;
+      });
+      setHydeError(result.message || `Could not download ${name}`);
+      return;
+    }
+    if (hydePollTimer === undefined) {
+      hydePollTimer = window.setInterval(() => void pollHydeDownloads(), 400);
+    }
+    void pollHydeDownloads();
+  }
+
+  /** Remove one locally stored theme, falling back to Dither if selected. */
+  async function removeTheme(name: string): Promise<void> {
+    if (hydeBusy()) return;
+    setHydeBusy(name);
+    setHydeError("");
+    const result = await removeHydeTheme(name);
+    setHydeBusy("");
+    if (result.kind !== "theme") {
+      setHydeError(result.message || `Could not remove ${name}`);
+      return;
+    }
+    if (theme() === hydeThemeId(name)) chooseTheme("dither");
+    await refreshHyde();
   }
 
   /** Resolved HyDE theme + wallpaper for rendering the HyDE theme. */
@@ -517,6 +631,7 @@ export function App() {
       "--bp-accent-ink": ink,
       "--hyde-bg": palette.background,
       "--hyde-fg": palette.foreground,
+      "--hyde-brightness": String(hydeBrightness() / 100),
     } as JSX.CSSProperties;
   });
 
@@ -1627,6 +1742,7 @@ export function App() {
   onCleanup(() => {
     window.clearInterval(pollTimer);
     window.clearInterval(recTimer);
+    stopHydePoll();
     try {
       voiceStream()
         ?.getTracks()
@@ -1988,6 +2104,14 @@ export function App() {
                     hydeCatalog={hydeCatalog()}
                     hydeWallpaper={hydeWallpaper()}
                     onHydeWallpaper={chooseHydeWallpaper}
+                    hydeAvailable={hydeAvailable()}
+                    hydeDownloads={hydeDownloads()}
+                    hydeBrightness={hydeBrightness()}
+                    hydeBusy={hydeBusy()}
+                    hydeError={hydeError()}
+                    onHydeBrightness={chooseHydeBrightness}
+                    onDownloadTheme={(name) => void downloadTheme(name)}
+                    onRemoveTheme={(name) => void removeTheme(name)}
                   />
                 </Show>
                 <Show when={backPanel() === "pair" && !mobile()}>

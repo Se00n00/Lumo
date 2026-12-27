@@ -62,6 +62,14 @@ class LumoPaths:
         return os.path.join(LumoPaths.data_dir(), "memory")
 
     @staticmethod
+    def themes_dir() -> str:
+        """Local downloaded theme store directory path.
+
+        ..
+        """
+        return os.path.join(LumoPaths.data_dir(), "themes")
+
+    @staticmethod
     def skills_dir() -> str:
         """Global skills directory path.
 

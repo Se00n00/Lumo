@@ -1,9 +1,9 @@
 /**
  * Local HyDE theme catalog client: installed themes, wallpapers and palettes
- * exposed by the desktop backend from ~/.config/hyde.
+ * exposed by the desktop backend from ~/.config/hyde plus Lumo's local store.
  *
- * Contract: read-only fetch + URL builders; no storage. Used by app.tsx and
- * ThemePanel.tsx to render the HyDE theme picker and wallpaper.
+ * Contract: catalog fetches, URL builders and gallery download/remove actions;
+ * no storage. Used by app.tsx and ThemePanel.tsx to render the theme picker.
  */
 import { apiFetch, getAPI } from "./client.js";
 
@@ -21,12 +21,49 @@ export type HydeThemeInfo = {
   activeWallpaper: string;
   palette: HydePalette;
   font: string;
+  source?: "local" | "system" | string;
+  removable?: boolean;
 };
 
 export type HydeCatalog = {
   root: string;
+  localRoot?: string;
   active: { theme: string; wallpaper: string };
   themes: HydeThemeInfo[];
+};
+
+export type HydeAvailableTheme = {
+  name: string;
+  description: string;
+  author: string;
+  owner: string;
+  link: string;
+  colors: string[];
+  installed: boolean;
+};
+
+export type HydeAvailable = {
+  themes: HydeAvailableTheme[];
+  root: string;
+};
+
+export type HydeThemeResult = {
+  kind: string;
+  message?: string;
+  theme?: HydeThemeInfo;
+};
+
+export type HydeDownloadJob = {
+  name: string;
+  state: string;
+  percent: number;
+  received: number;
+  total: number;
+  message: string;
+};
+
+export type HydeDownloads = {
+  downloads: Record<string, HydeDownloadJob>;
 };
 
 /** Fetch the installed HyDE catalog from the local backend. */
@@ -40,6 +77,72 @@ export async function fetchHydeCatalog(): Promise<HydeCatalog | null> {
     return data;
   } catch {
     return null;
+  }
+}
+
+/** Fetch downloadable HyDE gallery themes and installed flags. */
+export async function fetchHydeAvailable(): Promise<HydeAvailable | null> {
+  if (!getAPI()) return null;
+  try {
+    const response = await apiFetch(`/hyde/available`);
+    if (!response.ok) return null;
+    const data = (await response.json()) as HydeAvailable;
+    if (!data || !Array.isArray(data.themes)) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+/** Start one HyDE gallery download into Lumo's local theme store. */
+export async function startHydeDownload(name: string): Promise<HydeThemeResult> {
+  if (!getAPI()) return { kind: "error", message: "backend offline" };
+  try {
+    const response = await apiFetch(`/hyde/themes/download`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    const data = (await response.json()) as HydeThemeResult;
+    if (!response.ok) {
+      return { kind: "error", message: String((data as { detail?: string }).detail ?? `HTTP ${response.status}`) };
+    }
+    return data;
+  } catch {
+    return { kind: "error", message: `could not start download for ${name}` };
+  }
+}
+
+/** Fetch progress for running and finished theme downloads. */
+export async function fetchHydeDownloads(): Promise<HydeDownloads | null> {
+  if (!getAPI()) return null;
+  try {
+    const response = await apiFetch(`/hyde/themes/downloads`);
+    if (!response.ok) return null;
+    const data = (await response.json()) as HydeDownloads;
+    if (!data || !data.downloads || typeof data.downloads !== "object") return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+/** Remove one theme stored in Lumo's local theme store. */
+export async function removeHydeTheme(name: string): Promise<HydeThemeResult> {
+  if (!getAPI()) return { kind: "error", message: "backend offline" };
+  try {
+    const response = await apiFetch(`/hyde/themes/remove`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    const data = (await response.json()) as HydeThemeResult;
+    if (!response.ok) {
+      return { kind: "error", message: String((data as { detail?: string }).detail ?? `HTTP ${response.status}`) };
+    }
+    return data;
+  } catch {
+    return { kind: "error", message: `could not remove ${name}` };
   }
 }
 
