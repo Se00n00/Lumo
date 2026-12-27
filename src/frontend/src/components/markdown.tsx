@@ -27,7 +27,9 @@ const HEADING_RE = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
 const HR_RE = /^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/;
 const QUOTE_RE = /^\s{0,3}>/;
 const INLINE_SOURCE =
-  "(`[^`\\n]+`|\\*\\*\\*[^*\\n]+\\*\\*\\*|\\*\\*[^*\\n]+\\*\\*|~~[^~\\n]+?~~|\\[[^\\]\\n]+\\]\\([^)\\s]+\\)|\\*[^*\\n]+\\*|https?://[^\\s<)]+)";
+  "(!\\[[^\\]\\n]*\\]\\([^)\\s]+\\)|`[^`\\n]+`|\\*\\*\\*[^*\\n]+\\*\\*\\*|\\*\\*[^*\\n]+\\*\\*|~~[^~\\n]+?~~|\\[[^\\]\\n]+\\]\\([^)\\s]+\\)|\\*[^*\\n]+\\*|https?://[^\\s<)]+)";
+
+export type MarkdownOptions = { resolveImage?: (src: string) => string };
 
 /** Split ```fenced``` code blocks out of raw markdown. */
 function splitFences(text: string): Segment[] {
@@ -222,8 +224,8 @@ function MarkdownLink(props: { href: string; children: JSX.Element }): JSX.Eleme
   );
 }
 
-/** Render inline markdown tokens (code, emphasis, links, bare URLs). */
-function renderInline(text: string, prefix = "i"): JSX.Element[] {
+/** Render inline markdown tokens (code, emphasis, links, images, bare URLs). */
+function renderInline(text: string, prefix = "i", opts: MarkdownOptions = {}): JSX.Element[] {
   const re = new RegExp(INLINE_SOURCE, "g");
   const out: JSX.Element[] = [];
   let last = 0;
@@ -233,16 +235,22 @@ function renderInline(text: string, prefix = "i"): JSX.Element[] {
     if (match.index > last) out.push(text.slice(last, match.index));
     const token = match[0];
     const key = `${prefix}-${count++}`;
-    if (token.startsWith("`")) {
+    if (token.startsWith("![")) {
+      const image = /^!\[([^\]]*)\]\(([^)]+)\)$/.exec(token);
+      const rawSrc = (image?.[2] ?? "").trim();
+      const src = rawSrc && opts.resolveImage ? opts.resolveImage(rawSrc) : /^(https?:\/\/|data:image\/)/i.test(rawSrc) ? rawSrc : "";
+      if (image && src) out.push(<img class="md-image" src={src} alt={image[1] ?? ""} loading="lazy" />);
+      else out.push(token);
+    } else if (token.startsWith("`")) {
       out.push(<code class="md-code">{token.slice(1, -1)}</code>);
     } else if (token.startsWith("***")) {
       out.push(
         <strong>
-          <em>{renderInline(token.slice(3, -3), key)}</em>
+          <em>{renderInline(token.slice(3, -3), key, opts)}</em>
         </strong>,
       );
     } else if (token.startsWith("**")) {
-      out.push(<strong>{renderInline(token.slice(2, -2), key)}</strong>);
+      out.push(<strong>{renderInline(token.slice(2, -2), key, opts)}</strong>);
     } else if (token.startsWith("~~")) {
       out.push(<del>{token.slice(2, -2)}</del>);
     } else if (token.startsWith("[")) {
@@ -251,7 +259,7 @@ function renderInline(text: string, prefix = "i"): JSX.Element[] {
       if (link && href) {
         out.push(
           <MarkdownLink href={href}>
-            <span>{renderInline(link[1] ?? "", key)}</span>
+            <span>{renderInline(link[1] ?? "", key, opts)}</span>
           </MarkdownLink>,
         );
       } else {
@@ -264,7 +272,7 @@ function renderInline(text: string, prefix = "i"): JSX.Element[] {
         </MarkdownLink>,
       );
     } else if (token.startsWith("*")) {
-      out.push(<em>{renderInline(token.slice(1, -1), key)}</em>);
+      out.push(<em>{renderInline(token.slice(1, -1), key, opts)}</em>);
     } else {
       out.push(token);
     }
@@ -275,14 +283,14 @@ function renderInline(text: string, prefix = "i"): JSX.Element[] {
 }
 
 /** Render inline text preserving hard line breaks. */
-function InlineLines(props: { text: string }): JSX.Element {
+function InlineLines(props: { text: string; opts?: MarkdownOptions }): JSX.Element {
   const lines = createMemo(() => props.text.split("\n"));
   return (
     <For each={lines()}>
       {(line, index) => (
         <>
           {index() > 0 ? <br /> : null}
-          {renderInline(line)}
+          {renderInline(line, "i", props.opts ?? {})}
         </>
       )}
     </For>
@@ -290,7 +298,7 @@ function InlineLines(props: { text: string }): JSX.Element {
 }
 
 /** Render one table block with column alignments. */
-function TableBlock(props: { block: Extract<Block, { type: "table" }> }): JSX.Element {
+function TableBlock(props: { block: Extract<Block, { type: "table" }>; opts?: MarkdownOptions }): JSX.Element {
   return (
     <div class="md-table-wrap">
       <table class="md-table">
@@ -298,7 +306,9 @@ function TableBlock(props: { block: Extract<Block, { type: "table" }> }): JSX.El
           <tr>
             <Index each={props.block.header}>
               {(cell, index) => (
-                <th style={{ "text-align": props.block.align[index] ?? "left" }}>{renderInline(cell())}</th>
+                <th style={{ "text-align": props.block.align[index] ?? "left" }}>
+                  {renderInline(cell(), "i", props.opts ?? {})}
+                </th>
               )}
             </Index>
           </tr>
@@ -309,7 +319,9 @@ function TableBlock(props: { block: Extract<Block, { type: "table" }> }): JSX.El
               <tr>
                 <Index each={row}>
                   {(cell, index) => (
-                    <td style={{ "text-align": props.block.align[index] ?? "left" }}>{renderInline(cell())}</td>
+                    <td style={{ "text-align": props.block.align[index] ?? "left" }}>
+                      {renderInline(cell(), "i", props.opts ?? {})}
+                    </td>
                   )}
                 </Index>
               </tr>
@@ -322,29 +334,30 @@ function TableBlock(props: { block: Extract<Block, { type: "table" }> }): JSX.El
 }
 
 /** Render one list item including any nested list blocks. */
-function ListItemView(props: { item: ListItem }): JSX.Element {
+function ListItemView(props: { item: ListItem; opts?: MarkdownOptions }): JSX.Element {
   return (
     <li>
-      <InlineLines text={props.item.text} />
-      <For each={props.item.children}>{(child) => <BlockView block={child} />}</For>
+      <InlineLines text={props.item.text} opts={props.opts} />
+      <For each={props.item.children}>{(child) => <BlockView block={child} opts={props.opts} />}</For>
     </li>
   );
 }
 
 /** Render one parsed markdown block. */
-function BlockView(props: { block: Block }): JSX.Element {
+function BlockView(props: { block: Block; opts?: MarkdownOptions }): JSX.Element {
   const block = props.block;
+  const opts = props.opts ?? {};
   if (block.type === "heading") {
-    if (block.level <= 1) return <h1>{renderInline(block.text)}</h1>;
-    if (block.level === 2) return <h2>{renderInline(block.text)}</h2>;
-    return <h3>{renderInline(block.text)}</h3>;
+    if (block.level <= 1) return <h1>{renderInline(block.text, "i", opts)}</h1>;
+    if (block.level === 2) return <h2>{renderInline(block.text, "i", opts)}</h2>;
+    return <h3>{renderInline(block.text, "i", opts)}</h3>;
   }
-  if (block.type === "paragraph") return <p><InlineLines text={block.text} /></p>;
+  if (block.type === "paragraph") return <p><InlineLines text={block.text} opts={opts} /></p>;
   if (block.type === "hr") return <hr class="md-hr" />;
   if (block.type === "quote") {
     return (
       <blockquote>
-        <For each={block.blocks}>{(child) => <BlockView block={child} />}</For>
+        <For each={block.blocks}>{(child) => <BlockView block={child} opts={opts} />}</For>
       </blockquote>
     );
   }
@@ -355,24 +368,25 @@ function BlockView(props: { block: Block }): JSX.Element {
       </div>
     );
   }
-  if (block.type === "table") return <TableBlock block={block} />;
+  if (block.type === "table") return <TableBlock block={block} opts={opts} />;
   if (block.ordered) {
     return (
       <ol class="md-list">
-        <For each={block.items}>{(item) => <ListItemView item={item} />}</For>
+        <For each={block.items}>{(item) => <ListItemView item={item} opts={opts} />}</For>
       </ol>
     );
   }
   return (
     <ul class="md-list">
-      <For each={block.items}>{(item) => <ListItemView item={item} />}</For>
+      <For each={block.items}>{(item) => <ListItemView item={item} opts={opts} />}</For>
     </ul>
   );
 }
 
 /** Render a full markdown reply as safe Solid JSX. */
-export function Markdown(props: { text: string }): JSX.Element {
+export function Markdown(props: { text: string; resolveImage?: (src: string) => string }): JSX.Element {
   const segments = createMemo(() => splitFences(props.text));
+  const opts: MarkdownOptions = { resolveImage: props.resolveImage };
   return (
     <div class="md-body chat-text">
       <For each={segments()}>
@@ -382,7 +396,7 @@ export function Markdown(props: { text: string }): JSX.Element {
               <CodeBlockView language={segment.language} code={segment.code} />
             </div>
           ) : (
-            <For each={parseBlocks(segment.text)}>{(block) => <BlockView block={block} />}</For>
+            <For each={parseBlocks(segment.text)}>{(block) => <BlockView block={block} opts={opts} />}</For>
           )
         }
       </For>

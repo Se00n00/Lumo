@@ -29,12 +29,14 @@ IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg"}
 VIDEO_EXTS = {".mp4", ".webm", ".mov", ".mkv", ".m4v", ".avi"}
 AUDIO_EXTS = {".mp3", ".wav", ".m4a", ".ogg", ".flac"}
 CSV_EXTS = {".csv", ".tsv"}
+MARKDOWN_EXTS = {".md", ".markdown"}
 TEXT_EXTS = {
-    ".txt", ".md", ".markdown", ".json", ".log", ".yaml", ".yml",
+    ".txt", ".json", ".log", ".yaml", ".yml",
     ".toml", ".ini", ".xml", ".html", ".css", ".js", ".ts", ".tsx",
     ".jsx", ".py", ".rs", ".sh",
 }
 MAX_PREVIEW_BYTES = 2_000_000
+MAX_MARKDOWN_CHARS = 120_000
 MAX_ROWS = 8
 MAX_COLS = 8
 
@@ -54,6 +56,8 @@ def artifact_kind(name: str, mime: str = "") -> str:
         return "audio"
     if ext in CSV_EXTS or m in ("text/csv", "text/tab-separated-values"):
         return "csv"
+    if ext in MARKDOWN_EXTS or m in ("text/markdown", "text/x-markdown"):
+        return "markdown"
     if (
         m.startswith("text/")
         or m in ("application/json", "application/xml", "application/javascript")
@@ -131,6 +135,22 @@ def _text_preview(full: str) -> dict:
     return {"text": text}
 
 
+def _markdown_preview(full: str) -> dict:
+    """Read a bounded markdown artifact document for rich rendering.
+
+    ..
+    """
+    if os.path.getsize(full) > MAX_PREVIEW_BYTES:
+        return {"text": "", "truncated": True}
+    try:
+        with open(full, "r", encoding="utf-8", errors="replace") as fh:
+            raw = fh.read(MAX_MARKDOWN_CHARS + 1)
+    except OSError:
+        return {"text": "", "truncated": False}
+    truncated = len(raw) > MAX_MARKDOWN_CHARS
+    return {"text": raw[:MAX_MARKDOWN_CHARS].replace("\x00", ""), "truncated": truncated}
+
+
 def meta(path: str, cwd: str = "") -> dict:
     """Metadata and safe preview payload for one cited file.
 
@@ -148,6 +168,8 @@ def meta(path: str, cwd: str = "") -> dict:
     preview: dict = {}
     if artifact == "csv":
         preview = _csv_preview(full)
+    elif artifact == "markdown":
+        preview = _markdown_preview(full)
     elif artifact == "text":
         preview = _text_preview(full)
     return {

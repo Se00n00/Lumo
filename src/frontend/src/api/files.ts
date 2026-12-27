@@ -7,7 +7,7 @@
  */
 import { apiFetch, getAPI, getToken } from "./client.js";
 
-export type ArtifactKind = "image" | "video" | "audio" | "csv" | "text" | "file" | "url";
+export type ArtifactKind = "image" | "video" | "audio" | "csv" | "markdown" | "text" | "file" | "url";
 
 export type CsvPreview = {
   header: string[];
@@ -17,7 +17,7 @@ export type CsvPreview = {
   more_columns: boolean;
 };
 
-export type TextPreview = { text: string };
+export type TextPreview = { text: string; truncated?: boolean };
 
 export type FileMeta = {
   path: string;
@@ -47,7 +47,8 @@ export function guessArtifactKind(file: File): ArtifactKind {
   if (mime.startsWith("video/") || /\.(mp4|webm|mov|mkv|m4v|avi)$/.test(name)) return "video";
   if (mime.startsWith("audio/") || /\.(mp3|wav|m4a|ogg|flac)$/.test(name)) return "audio";
   if (mime === "text/csv" || /\.(csv|tsv)$/.test(name)) return "csv";
-  if (mime.startsWith("text/") || /\.(md|markdown|txt|json|ya?ml|log|py|ts|tsx|js|rs)$/.test(name)) return "text";
+  if (/\.(md|markdown)$/.test(name) || mime === "text/markdown") return "markdown";
+  if (mime.startsWith("text/") || /\.(txt|json|ya?ml|log|py|ts|tsx|js|rs)$/.test(name)) return "text";
   return "file";
 }
 

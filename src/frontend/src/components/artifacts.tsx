@@ -19,6 +19,7 @@ import {
   type FileMeta,
   type TextPreview,
 } from "../api/files.js";
+import { Markdown } from "./markdown.js";
 
 const META_CACHE = new Map<string, { meta: FileMeta | null; at: number }>();
 const META_TTL_MS = 4000;
@@ -92,10 +93,11 @@ export function extractCitations(text: string): { paths: string[]; links: { url:
     if (links.length >= 8) break;
   }
   const masked = raw.replace(URL_RE, (u) => " ".repeat(u.length));
+  const localLinks = masked.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, _label, target) => ` ${target} `);
   const paths: string[] = [];
   const seenPaths = new Set<string>();
   PATH_RE.lastIndex = 0;
-  while ((m = PATH_RE.exec(masked)) !== null) {
+  while ((m = PATH_RE.exec(localLinks)) !== null) {
     const token = String(m[0] || "").replace(/[.,;:!?]+$/, "");
     if (!token || seenPaths.has(token)) continue;
     if (/^https?:/i.test(token) || token.includes("://")) continue;
@@ -196,12 +198,27 @@ function CsvTableView(props: { preview: CsvPreview }): JSX.Element {
   );
 }
 
+/** Resolve a markdown image path relative to the artifact file on disk. */
+function markdownAssetUrl(src: string, artifactPath: string): string {
+  const raw = String(src || "").trim();
+  if (!raw) return "";
+  if (/^(https?:\/\/|data:image\/|blob:)/i.test(raw)) return raw;
+  if (raw.startsWith("/")) return fileRawUrl(raw);
+  const slash = artifactPath.lastIndexOf("/");
+  const base = slash >= 0 ? artifactPath.slice(0, slash + 1) : "";
+  return fileRawUrl(`${base}${raw.replace(/^\.\//, "")}`);
+}
+
 function FileCard(props: { meta: FileMeta; cwd?: string; onEditPath?: (path: string) => void }): JSX.Element {
   const url = () => fileRawUrl(props.meta.path, baseCwd(props.cwd));
   const open = () => openExternal(url());
   const textPreview = () => {
     const preview = props.meta.preview as TextPreview | undefined;
     return preview && typeof preview.text === "string" ? preview.text : "";
+  };
+  const markdownPreview = () => {
+    const preview = props.meta.preview as TextPreview | undefined;
+    return preview && typeof preview.text === "string" ? preview : null;
   };
   const csvPreview = () => {
     const preview = props.meta.preview as CsvPreview | undefined;
@@ -222,6 +239,19 @@ function FileCard(props: { meta: FileMeta; cwd?: string; onEditPath?: (path: str
       </Show>
       <Show when={props.meta.artifact === "csv" && csvPreview()}>
         {(preview) => <CsvTableView preview={preview()} />}
+      </Show>
+      <Show when={props.meta.artifact === "markdown" && markdownPreview()}>
+        {(preview) => (
+          <div class="artifact-markdown">
+            <Markdown
+              text={preview().text}
+              resolveImage={(src) => markdownAssetUrl(src, props.meta.path)}
+            />
+            <Show when={preview().truncated}>
+              <p class="artifact-empty">Preview truncated — open the file to read the rest.</p>
+            </Show>
+          </div>
+        )}
       </Show>
       <Show when={props.meta.artifact === "text" && textPreview()}>
         <pre class="artifact-text">{textPreview()}</pre>
@@ -319,12 +349,146 @@ export function LinkCards(props: { links: { url: string; title?: string }[] }): 
   );
 }
 
+/** Stable hue for one source host's monogram fallback. */
+function hostHue(host: string): number {
+  let hash = 0;
+  for (let i = 0; i < host.length; i++) hash = (hash * 31 + host.charCodeAt(i)) >>> 0;
+  return hash % 360;
+}
+
+/** Compact source row for link citations: favicons, count, hover list, copy reply. */
+function LinkSourcesBar(props: { links: { url: string; title?: string }[]; text: string }): JSX.Element {
+  const [copied, setCopied] = createSignal(false);
+  let copyTimer: number | undefined;
+  onCleanup(() => {
+    if (copyTimer !== undefined) window.clearTimeout(copyTimer);
+  });
+  const hostOf = (url: string): string => {
+    try {
+      return new URL(url).hostname.replace(/^www\./, "");
+    } catch {
+      return url;
+    }
+  };
+  const hosts = createMemo(() => {
+    const out: string[] = [];
+    for (const link of props.links) {
+      const host = hostOf(link.url);
+      if (host && !out.includes(host)) out.push(host);
+      if (out.length >= 4) break;
+    }
+    return out;
+  });
+  const copy = async (): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(props.text);
+      setCopied(true);
+      if (copyTimer !== undefined) window.clearTimeout(copyTimer);
+      copyTimer = window.setTimeout(() => setCopied(false), 1200);
+    } catch {
+      /* clipboard blocked */
+    }
+  };
+  return (
+    <div class="link-sources-bar">
+      <span class="link-sources-stack" aria-hidden="true">
+        <For each={hosts()}>
+          {(host) => (
+            <span
+              class="link-source-fav"
+              title={host}
+              style={{ "background-color": `hsl(${hostHue(host)} 48% 32%)` }}
+            >
+              <span>{(host[0] || "?").toUpperCase()}</span>
+              <img
+                src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`}
+                alt=""
+                loading="lazy"
+                onError={(event) => {
+                  event.currentTarget.style.display = "none";
+                }}
+              />
+            </span>
+          )}
+        </For>
+      </span>
+      <span class="link-sources-count">
+        {props.links.length} source{props.links.length === 1 ? "" : "s"}
+      </span>
+      <button
+        type="button"
+        class="link-sources-copy"
+        title={copied() ? "Copied" : "Copy response"}
+        aria-label={copied() ? "Copied" : "Copy response"}
+        onClick={() => void copy()}
+      >
+        <Show
+          when={copied()}
+          fallback={
+            <svg viewBox="0 0 16 16" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="5.5" y="5.5" width="8" height="8" rx="1.6" />
+              <path d="M10.5 5.5V3.5a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3.5V9A1.5 1.5 0 0 0 4 10.5h1.5" />
+            </svg>
+          }
+        >
+          <svg viewBox="0 0 16 16" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m3.5 8.5 3 3 6-6.5" />
+          </svg>
+        </Show>
+      </button>
+      <div class="link-sources-pop" role="list" aria-label="Sources">
+        <For each={props.links}>
+          {(link) => {
+            const host = hostOf(link.url);
+            return (
+              <button
+                type="button"
+                class="link-source-row"
+                role="listitem"
+                title={link.url}
+                onClick={() => openExternal(link.url)}
+              >
+                <span
+                  class="link-source-row-badge"
+                  aria-hidden="true"
+                  style={{ "background-color": `hsl(${hostHue(host)} 48% 32%)` }}
+                >
+                  <span>{(host[0] || "?").toUpperCase()}</span>
+                  <img
+                    src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`}
+                    alt=""
+                    loading="lazy"
+                    onError={(event) => {
+                      event.currentTarget.style.display = "none";
+                    }}
+                  />
+                </span>
+                <span class="link-source-row-copy">
+                  <span class="link-source-row-title">{link.title || host}</span>
+                  <span class="link-source-row-host">{host}</span>
+                </span>
+              </button>
+            );
+          }}
+        </For>
+      </div>
+    </div>
+  );
+}
+
 /** Render all citations (file previews + website cards) for one agent reply. */
 export function CitationCards(props: { text: string; cwd?: string; onEditPath?: (path: string) => void }): JSX.Element {
   const cites = createMemo(() => extractCitations(props.text));
   return (
     <Show when={cites().paths.length > 0 || cites().links.length > 0}>
       <div class="chat-citations">
+        <div class="chat-sources-head">
+          <span class="chat-sources-title">Sources</span>
+          <span class="chat-sources-count">{cites().paths.length + cites().links.length}</span>
+        </div>
+        <Show when={cites().links.length > 0}>
+          <LinkSourcesBar links={cites().links} text={props.text} />
+        </Show>
         <Show when={cites().paths.length > 0}>
           <FileCards paths={cites().paths} cwd={props.cwd} onEditPath={props.onEditPath} />
         </Show>
