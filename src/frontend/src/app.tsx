@@ -1938,9 +1938,9 @@ export function App() {
             if (backPanel()) setBackPanel(null);
           }}
         >
-        <Show when={theme() === "dither"}>
-          <DitherBg scrollId="hero-scroll" light={mode() === "light"} />
-        </Show>
+        {/* Keep the WebGL canvas mounted across theme switches: remounting a
+            second WebGL context in WebKitGTK corrupts the dither render target. */}
+        <DitherBg scrollId="hero-scroll" light={mode() === "light"} visible={theme() === "dither"} />
         <Show when={theme().startsWith("hyde:")}>
           <div
             class="theme-wallpaper theme-wallpaper-hyde"

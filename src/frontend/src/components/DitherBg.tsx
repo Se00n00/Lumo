@@ -196,7 +196,7 @@ void main() {
  * to a target, then the 8x8 Bayer dither pass. Transcript scroll feeds
  * `scrollPhase`, so scrolling reshapes the clouds (layer 3).
  */
-export function DitherBg(props: { scrollId: string; light: boolean }) {
+export function DitherBg(props: { scrollId: string; light: boolean; visible?: boolean }) {
   let canvas!: HTMLCanvasElement;
 
   onMount(() => {
@@ -383,5 +383,5 @@ export function DitherBg(props: { scrollId: string; light: boolean }) {
     });
   });
 
-  return <canvas ref={canvas} class="pointer-events-none absolute inset-0 z-0 h-full w-full" aria-hidden="true" />;
+  return <canvas ref={canvas} class={`pointer-events-none absolute inset-0 z-0 h-full w-full ${props.visible === false ? "invisible" : ""}`} aria-hidden="true" />;
 }
