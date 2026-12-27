@@ -39,7 +39,7 @@ export type ReleasePlatform =
   | "unknown";
 
 export const GITHUB_REPO = "Se00n00/Lumo";
-export const GITHUB_FALLBACK_REPOS = ["Se00n00/VoiceRT"] as const;
+export const GITHUB_FALLBACK_REPOS = ["Se00n00/Lumo"] as const;
 
 /** Classify one GitHub release asset filename into an installer kind. */
 export function assetKind(name: string): ReleaseAssetKind {

@@ -19,7 +19,7 @@ from pathlib import Path
 __all__ = ["check", "current_version"]
 
 REPO = "Se00n00/Lumo"
-FALLBACK_REPOS = ("Se00n00/VoiceRT",)
+FALLBACK_REPOS = ("Se00n00/Lumo",)
 RELEASES_URL = f"https://github.com/{REPO}/releases"
 CACHE_S = 300.0
 
