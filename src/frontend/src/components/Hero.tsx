@@ -3,7 +3,7 @@ import { EqBars, fmtClock } from "./EqBars.js";
 import { WarpOrb } from "./WarpOrb.js";
 import { ChainOfThoughtThread, type CotRun } from "./chain-of-thought.js";
 import { Markdown } from "./markdown.js";
-import { AttachmentCards, CitationCards, formatBytes } from "./artifacts.js";
+import { AttachmentCards, CitationCards, formatBytes, visibleReplyText } from "./artifacts.js";
 import type { AttachmentRef } from "../api/files.js";
 
 export type Msg = {
@@ -767,23 +767,8 @@ export function Transcript(props: {
   liveSticky?: boolean;
   onCancel?: () => void;
 }) {
-  // When a real conversation exists, the panel flattens the dither behind
-  // it exactly like the mouse hover does.
-  const hasChat = () => props.msgs.some((m) => m.who === "you" || m.who === "agent" || m.who === "cot");
   return (
-    <div class="transcript-root relative" classList={{ "has-live-tail": !!props.liveSticky }} data-erase={hasChat() ? "" : undefined}>
-      <div
-        aria-hidden="true"
-        class="transcript-bg absolute -inset-4 rounded-[28px] bg-black/20 backdrop-blur-md"
-        style={{
-          "mask-image":
-            "linear-gradient(to right, transparent, black 32px, black calc(100% - 32px), transparent), linear-gradient(to bottom, transparent, black 32px, black calc(100% - 32px), transparent)",
-          "-webkit-mask-image":
-            "linear-gradient(to right, transparent, black 32px, black calc(100% - 32px), transparent), linear-gradient(to bottom, transparent, black 32px, black calc(100% - 32px), transparent)",
-          "mask-composite": "intersect",
-          "-webkit-mask-composite": "source-in",
-        }}
-      />
+    <div class="transcript-root relative" classList={{ "has-live-tail": !!props.liveSticky }}>
       <div class="relative p-4 md:p-5">
       <div class="flex flex-col gap-4">
         <For each={props.msgs}>
@@ -809,8 +794,8 @@ export function Transcript(props: {
                       </div>
                       {m.who === "agent" ? (
                         <>
-                          <Markdown text={m.text} />
-                          <CitationCards text={m.text} cwd={props.cwd} onEditPath={props.onEditPath} />
+                          <Markdown text={visibleReplyText(m.text)} />
+                          <CitationCards text={m.text} cwd={props.cwd} />
                         </>
                       ) : (
                         <p class="chat-text whitespace-pre-wrap break-words">{m.text}</p>

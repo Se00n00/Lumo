@@ -232,8 +232,18 @@ function loadRecents(): Recent[] {
   const seed: Recent = { id: SAMPLE_SID, name: SAMPLE_NAME, ts: Date.now() };
   try {
     const raw = JSON.parse(localStorage.getItem("lumo.recents") ?? "[]") as Recent[];
-    const list = Array.isArray(raw) ? raw.filter((r) => typeof r?.id === "string").slice(0, 20) : [];
-    return list.some((r) => r.id === SAMPLE_SID) ? list : [seed, ...list].slice(0, 20);
+    const list = Array.isArray(raw)
+      ? raw
+          .filter((r) => typeof r?.id === "string")
+          .map((r) => ({
+            id: r.id,
+            name: typeof r.name === "string" && r.name.trim() ? r.name : r.id,
+            ts: typeof r.ts === "number" && Number.isFinite(r.ts) ? r.ts : Date.now(),
+          }))
+          .slice(0, 20)
+      : [];
+    const all = list.some((r) => r.id === SAMPLE_SID) ? list : [seed, ...list];
+    return all.sort((a, b) => b.ts - a.ts).slice(0, 20);
   } catch {
     return [seed];
   }
@@ -661,9 +671,13 @@ export function App() {
     chooseMode(mode() === "light" ? "dark" : "light");
   }
 
+  /** Register a conversation or rename it in place; creation ts never moves. */
   function touchRecent(id: string, name: string): void {
     setRecents((rs) => {
-      const next = [{ id, name, ts: Date.now() }, ...rs.filter((r) => r.id !== id)].slice(0, 20);
+      const rows = rs.some((r) => r.id === id)
+        ? rs.map((r) => (r.id === id ? { ...r, name } : r))
+        : [{ id, name, ts: Date.now() }, ...rs];
+      const next = rows.sort((a, b) => b.ts - a.ts).slice(0, 20);
       try {
         localStorage.setItem("lumo.recents", JSON.stringify(next));
       } catch {

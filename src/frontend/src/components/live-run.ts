@@ -55,7 +55,6 @@ export class LiveRun {
   private endedAt: number | undefined;
   private planner: AgentRun | null = null;
   private thinkingId: string | null = null;
-  private thinkText = "";
   private stack: string[] = [];
   private seq = 0;
   private dirty = false;
@@ -112,23 +111,15 @@ export class LiveRun {
     return null;
   }
 
-  /** Record or extend the planner's current thinking line. */
-  thinking(text: string, append: boolean): void {
+  /** Record the planner's thinking state without storing its content. */
+  thinking(text: string, _append: boolean): void {
     const piece = String(text || "");
     if (!piece.trim() && !this.thinkingId) return;
     this.dirty = true;
     const planner = this.ensurePlanner();
-    this.thinkText = append ? `${this.thinkText}${piece}` : piece;
-    const preview = shortText(this.thinkText, 64);
-    if (this.thinkingId) {
-      const agent = planner.agents.find((item) => item.id === this.thinkingId);
-      if (agent) {
-        agent.task = preview;
-        return;
-      }
-    }
+    if (this.thinkingId) return;
     const id = this.nextId("think");
-    planner.agents.push({ id, name: "thinking", task: preview || "Reasoning", state: "working", kind: "thought" });
+    planner.agents.push({ id, name: "thinking", task: "Thinking", state: "working", kind: "thought" });
     this.thinkingId = id;
   }
 
@@ -142,7 +133,7 @@ export class LiveRun {
       planner.agents.push({
         id: this.nextId("think"),
         name: "thinking",
-        task: "Plan how to answer the request",
+        task: "Thinking",
         state: "done",
         kind: "thought",
       });
@@ -180,12 +171,11 @@ export class LiveRun {
       if (preview) found.run.result = preview;
     }
     const planner = this.ensurePlanner();
-    const review = shortText(text, 60);
     const thoughtId = this.nextId("think");
     planner.agents.push({
       id: thoughtId,
       name: "thinking",
-      task: review ? `Consider the result: ${review}` : "Review the result and decide the next step",
+      task: "Thinking",
       state: "working",
       kind: "thought",
     });

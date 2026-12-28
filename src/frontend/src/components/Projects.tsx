@@ -71,7 +71,7 @@ export class ProjectStore {
     }
   }
 
-  /** Refresh a session name inside every project that holds it. */
+  /** Refresh a session name inside every project, keeping its creation ts. */
   static touch(list: Project[], sessionId: string, name: string): Project[] {
     let changed = false;
     const next = list.map((p) => {
@@ -79,7 +79,7 @@ export class ProjectStore {
       changed = true;
       return {
         ...p,
-        sessions: p.sessions.map((s) => (s.id === sessionId ? { ...s, name, ts: Date.now() } : s)),
+        sessions: p.sessions.map((s) => (s.id === sessionId ? { ...s, name } : s)),
       };
     });
     return changed ? next : list;

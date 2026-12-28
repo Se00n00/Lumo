@@ -1,7 +1,6 @@
 /**
- * Rich chat citations and attachments: inline video/image/audio/CSV/text file
- * cards plus website link cards, extracted from agent replies and user
- * attachments.
+ * Chat citations and attachments: compact numbered source pills for agent
+ * replies plus preview cards for user attachments, extracted from text.
  *
  * Contract: pure presentation + bounded metadata fetches through api/files.
  * Also owns the plain-text <attachments> context block embedded in user turns
@@ -9,7 +8,7 @@
  */
 import { For, Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import type { JSX } from "solid-js";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { openPath, openUrl } from "@tauri-apps/plugin-opener";
 import {
   fetchFileMeta,
   fileRawUrl,
@@ -26,7 +25,7 @@ const META_TTL_MS = 4000;
 const META_VERSION = createSignal(0);
 const ATTACH_HEAD = "<attachments>";
 const ATTACH_TAIL = "</attachments>";
-const ARTIFACT_EXTS = "mp4|webm|mov|mkv|m4v|png|jpe?g|gif|webp|svg|bmp|csv|tsv|md|markdown|txt|json|ya?ml|pdf|zip|tar|gz|xlsx?|docx?|pptx?|log|wav|mp3|m4a";
+const ARTIFACT_EXTS = "mp4|webm|mov|mkv|m4v|png|jpe?g|gif|webp|svg|bmp|csv|tsv|md|markdown|txt|json|ya?ml|pdf|zip|tar|gz|xlsx?|docx?|pptx?|log|wav|mp3|m4a|html?|css|jsx?|tsx?|py|rs|sh|toml|ini|xml";
 const PATH_RE = new RegExp(`(?:(?:~|\\.{1,2})?\\/)?(?:[\\w.@%+-]+\\/)*[\\w.@%+-]+\\.(?:${ARTIFACT_EXTS})`, "gi");
 const URL_RE = /https?:\/\/[^\s<>"'`)\]]+/gi;
 
@@ -55,6 +54,16 @@ function openExternal(url: string): void {
   window.open(url, "_blank", "noopener,noreferrer");
 }
 
+/** Open a cited local file in its default app, falling back to its raw URL. */
+function openFile(absolutePath: string, rawPath: string, cwd = ""): void {
+  if (!absolutePath && !rawPath) return;
+  if ("__TAURI_INTERNALS__" in window) {
+    void openPath(absolutePath || rawPath).catch(() => openExternal(fileRawUrl(rawPath || absolutePath, baseCwd(cwd))));
+    return;
+  }
+  openExternal(fileRawUrl(rawPath || absolutePath, baseCwd(cwd)));
+}
+
 /** Drop cached metadata/previews so edited files refresh in every card. */
 export function invalidateFileMeta(): void {
   META_CACHE.clear();
@@ -69,6 +78,18 @@ async function cachedMeta(path: string, cwd: string): Promise<FileMeta | null> {
   const meta = await fetchFileMeta(path, cwd);
   META_CACHE.set(key, { meta, at: Date.now() });
   return meta;
+}
+
+/** Strip the trailing Sources section from an agent reply for display. */
+export function visibleReplyText(text: string): string {
+  const raw = String(text || "");
+  const lines = raw.replace(/\r\n?/g, "\n").split("\n");
+  const heading = /^\s*(?:#{1,6}\s*)?(?:\*\*|__)?Sources:?(?:\*\*|__)?\s*$/i;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (!heading.test(lines[i] ?? "")) continue;
+    return lines.slice(0, i).join("\n").replace(/\s+$/, "");
+  }
+  return raw;
 }
 
 /** Extract artifact paths and cited URLs from one agent reply. */
@@ -90,7 +111,7 @@ export function extractCitations(text: string): { paths: string[]; links: { url:
     seenLinks.add(url);
     urls.add(url);
     links.push({ url, title: titles.get(url) });
-    if (links.length >= 8) break;
+    if (links.length >= 20) break;
   }
   const masked = raw.replace(URL_RE, (u) => " ".repeat(u.length));
   const localLinks = masked.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, _label, target) => ` ${target} `);
@@ -103,7 +124,7 @@ export function extractCitations(text: string): { paths: string[]; links: { url:
     if (/^https?:/i.test(token) || token.includes("://")) continue;
     seenPaths.add(token);
     paths.push(token);
-    if (paths.length >= 10) break;
+    if (paths.length >= 20) break;
   }
   return { paths, links };
 }
@@ -165,6 +186,57 @@ function IconArrow(): JSX.Element {
   );
 }
 
+/** Small monochrome glyph for one citation pill, keyed by artifact kind. */
+function CitationIcon(props: { kind: ArtifactKind }): JSX.Element {
+  const common = {
+    viewBox: "0 0 16 16",
+    fill: "none",
+    stroke: "currentColor",
+    "stroke-width": "1.4",
+    "stroke-linecap": "round",
+    "stroke-linejoin": "round",
+    "aria-hidden": "true",
+  } as const;
+  if (props.kind === "image") {
+    return (
+      <svg {...common}>
+        <rect x="2.5" y="3" width="11" height="10" rx="1.5" />
+        <circle cx="6" cy="6.5" r="1" />
+        <path d="m3.5 11.5 2.8-2.6 2.2 2 1.7-1.5 2.3 2.1" />
+      </svg>
+    );
+  }
+  if (props.kind === "video") {
+    return (
+      <svg {...common}>
+        <rect x="2.5" y="3.5" width="11" height="9" rx="1.5" />
+        <path d="m6.5 6 4 2-4 2Z" />
+      </svg>
+    );
+  }
+  if (props.kind === "audio") {
+    return (
+      <svg {...common}>
+        <path d="M4 9.5V6.5M6.5 11V5M9 12.5v-9M11.5 10V6" />
+      </svg>
+    );
+  }
+  if (props.kind === "csv") {
+    return (
+      <svg {...common}>
+        <rect x="2.5" y="3" width="11" height="10" rx="1.5" />
+        <path d="M2.5 6.5h11M6.5 6.5V13M10 6.5V13" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...common}>
+      <path d="M4 2.5h5l3 3V13a.5.5 0 0 1-.5.5h-7.5A.5.5 0 0 1 3.5 13V3a.5.5 0 0 1 .5-.5Z" />
+      <path d="M9 2.5V5.5h3M6 8h4M6 10.5h3" />
+    </svg>
+  );
+}
+
 function CsvTableView(props: { preview: CsvPreview }): JSX.Element {
   return (
     <div class="artifact-csv">
@@ -211,7 +283,7 @@ function markdownAssetUrl(src: string, artifactPath: string): string {
 
 function FileCard(props: { meta: FileMeta; cwd?: string; onEditPath?: (path: string) => void }): JSX.Element {
   const url = () => fileRawUrl(props.meta.path, baseCwd(props.cwd));
-  const open = () => openExternal(url());
+  const open = () => openFile(props.meta.path, props.meta.path, props.cwd);
   const textPreview = () => {
     const preview = props.meta.preview as TextPreview | undefined;
     return preview && typeof preview.text === "string" ? preview.text : "";
@@ -349,6 +421,38 @@ export function LinkCards(props: { links: { url: string; title?: string }[] }): 
   );
 }
 
+type CitationItem = {
+  key: string;
+  label: string;
+  title: string;
+  kind: ArtifactKind;
+  at: number;
+  open: () => void;
+};
+
+type LinkCite = { url: string; title?: string };
+
+/** Hostname without www for a link citation label. */
+function linkHost(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
+/** Host plus pathname shown under each link citation title. */
+function linkSubtitle(url: string): string {
+  try {
+    const u = new URL(url);
+    const host = u.hostname.replace(/^www\./, "");
+    const path = u.pathname === "/" ? "" : u.pathname.replace(/\/+$/, "");
+    return `${host}${path}`;
+  } catch {
+    return url;
+  }
+}
+
 /** Stable hue for one source host's monogram fallback. */
 function hostHue(host: string): number {
   let hash = 0;
@@ -356,29 +460,51 @@ function hostHue(host: string): number {
   return hash % 360;
 }
 
-/** Compact source row for link citations: favicons, count, hover list, copy reply. */
-function LinkSourcesBar(props: { links: { url: string; title?: string }[]; text: string }): JSX.Element {
+/** Favicon with a colored host monogram until the image loads. */
+function LinkFavicon(props: { host: string }): JSX.Element {
+  const [loaded, setLoaded] = createSignal(false);
+  return (
+    <span
+      class="link-src-fav"
+      classList={{ "is-loaded": loaded() }}
+      style={{ "--fav-hue": String(hostHue(props.host)) }}
+      aria-hidden="true"
+    >
+      <Show when={!loaded()}>
+        <span>{(props.host[0] || "?").toUpperCase()}</span>
+      </Show>
+      <img
+        src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(props.host)}&sz=64`}
+        alt=""
+        loading="lazy"
+        onLoad={() => setLoaded(true)}
+        onError={(event) => {
+          event.currentTarget.style.display = "none";
+        }}
+      />
+    </span>
+  );
+}
+
+/** Collapsible link-sources pill with favicon stack, rows and copy reply. */
+function LinkSources(props: { links: LinkCite[]; text: string }): JSX.Element {
+  const [open, setOpen] = createSignal(false);
+  const [showAll, setShowAll] = createSignal(false);
   const [copied, setCopied] = createSignal(false);
   let copyTimer: number | undefined;
   onCleanup(() => {
     if (copyTimer !== undefined) window.clearTimeout(copyTimer);
   });
-  const hostOf = (url: string): string => {
-    try {
-      return new URL(url).hostname.replace(/^www\./, "");
-    } catch {
-      return url;
-    }
-  };
   const hosts = createMemo(() => {
     const out: string[] = [];
     for (const link of props.links) {
-      const host = hostOf(link.url);
+      const host = linkHost(link.url);
       if (host && !out.includes(host)) out.push(host);
       if (out.length >= 4) break;
     }
     return out;
   });
+  const visible = createMemo(() => (showAll() ? props.links : props.links.slice(0, 4)));
   const copy = async (): Promise<void> => {
     try {
       await navigator.clipboard.writeText(props.text);
@@ -390,110 +516,166 @@ function LinkSourcesBar(props: { links: { url: string; title?: string }[]; text:
     }
   };
   return (
-    <div class="link-sources-bar">
-      <span class="link-sources-stack" aria-hidden="true">
-        <For each={hosts()}>
-          {(host) => (
-            <span
-              class="link-source-fav"
-              title={host}
-              style={{ "background-color": `hsl(${hostHue(host)} 48% 32%)` }}
-            >
-              <span>{(host[0] || "?").toUpperCase()}</span>
-              <img
-                src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`}
-                alt=""
-                loading="lazy"
-                onError={(event) => {
-                  event.currentTarget.style.display = "none";
-                }}
-              />
-            </span>
-          )}
-        </For>
-      </span>
-      <span class="link-sources-count">
-        {props.links.length} source{props.links.length === 1 ? "" : "s"}
-      </span>
-      <button
-        type="button"
-        class="link-sources-copy"
-        title={copied() ? "Copied" : "Copy response"}
-        aria-label={copied() ? "Copied" : "Copy response"}
-        onClick={() => void copy()}
-      >
-        <Show
-          when={copied()}
-          fallback={
-            <svg viewBox="0 0 16 16" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="5.5" y="5.5" width="8" height="8" rx="1.6" />
-              <path d="M10.5 5.5V3.5a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3.5V9A1.5 1.5 0 0 0 4 10.5h1.5" />
-            </svg>
-          }
+    <div class="link-sources">
+      <div class="link-sources-head">
+        <button
+          type="button"
+          class="link-sources-toggle"
+          aria-expanded={open()}
+          onClick={() => setOpen((v) => !v)}
         >
-          <svg viewBox="0 0 16 16" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="m3.5 8.5 3 3 6-6.5" />
-          </svg>
-        </Show>
-      </button>
-      <div class="link-sources-pop" role="list" aria-label="Sources">
-        <For each={props.links}>
-          {(link) => {
-            const host = hostOf(link.url);
-            return (
-              <button
-                type="button"
-                class="link-source-row"
-                role="listitem"
-                title={link.url}
-                onClick={() => openExternal(link.url)}
-              >
-                <span
-                  class="link-source-row-badge"
-                  aria-hidden="true"
-                  style={{ "background-color": `hsl(${hostHue(host)} 48% 32%)` }}
-                >
-                  <span>{(host[0] || "?").toUpperCase()}</span>
-                  <img
-                    src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`}
-                    alt=""
-                    loading="lazy"
-                    onError={(event) => {
-                      event.currentTarget.style.display = "none";
-                    }}
-                  />
-                </span>
-                <span class="link-source-row-copy">
-                  <span class="link-source-row-title">{link.title || host}</span>
-                  <span class="link-source-row-host">{host}</span>
-                </span>
-              </button>
-            );
-          }}
-        </For>
+          <span class="link-sources-stack" aria-hidden="true">
+            <For each={hosts()}>{(host) => <LinkFavicon host={host} />}</For>
+          </span>
+          <span class="link-sources-count">
+            {props.links.length} source{props.links.length === 1 ? "" : "s"}
+          </span>
+          <span class="link-sources-chevron" classList={{ "is-open": open() }} aria-hidden="true">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m4 6 4 4 4-4" />
+            </svg>
+          </span>
+        </button>
+        <button
+          type="button"
+          class="link-sources-copy"
+          title={copied() ? "Copied" : "Copy response"}
+          aria-label={copied() ? "Copied" : "Copy response"}
+          onClick={() => void copy()}
+        >
+          <Show
+            when={copied()}
+            fallback={
+              <svg viewBox="0 0 16 16" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="5.5" y="5.5" width="8" height="8" rx="1.6" />
+                <path d="M10.5 5.5V3.5a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3.5V9A1.5 1.5 0 0 0 4 10.5h1.5" />
+              </svg>
+            }
+          >
+            <svg viewBox="0 0 16 16" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m3.5 8.5 3 3 6-6.5" />
+            </svg>
+          </Show>
+        </button>
       </div>
+      <Show when={open()}>
+        <div class="link-sources-panel" role="list" aria-label="Sources">
+          <For each={visible()}>
+            {(link) => {
+              const host = linkHost(link.url);
+              return (
+                <button
+                  type="button"
+                  class="link-source-item"
+                  role="listitem"
+                  title={link.url}
+                  onClick={() => openExternal(link.url)}
+                >
+                  <LinkFavicon host={host} />
+                  <span class="link-source-copy">
+                    <span class="link-source-title">{link.title || host}</span>
+                    <span class="link-source-sub">{linkSubtitle(link.url)}</span>
+                  </span>
+                  <span class="link-source-open" aria-hidden="true"><IconArrow /></span>
+                </button>
+              );
+            }}
+          </For>
+          <Show when={props.links.length > 4}>
+            <button
+              type="button"
+              class="link-sources-all"
+              onClick={() => setShowAll((v) => !v)}
+            >
+              {showAll() ? "Show fewer sources" : `Show all ${props.links.length} sources`}
+            </button>
+          </Show>
+        </div>
+      </Show>
     </div>
   );
 }
 
-/** Render all citations (file previews + website cards) for one agent reply. */
-export function CitationCards(props: { text: string; cwd?: string; onEditPath?: (path: string) => void }): JSX.Element {
+/** Render numbered file citations plus collapsible link sources for one reply. */
+export function CitationCards(props: { text: string; cwd?: string }): JSX.Element {
+  const [metas, setMetas] = createSignal<Record<string, FileMeta | null>>({});
+  const [expanded, setExpanded] = createSignal(false);
+  let timer: number | undefined;
   const cites = createMemo(() => extractCitations(props.text));
+  createEffect(() => {
+    const list = cites().paths;
+    const cwd = baseCwd(props.cwd);
+    META_VERSION[0]();
+    if (timer !== undefined) window.clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      for (const path of list) {
+        void cachedMeta(path, cwd).then((meta) => {
+          setMetas((prev) => (prev[path] === meta ? prev : { ...prev, [path]: meta }));
+        });
+      }
+    }, 140);
+  });
+  onCleanup(() => {
+    if (timer !== undefined) window.clearTimeout(timer);
+  });
+  const items = createMemo<CitationItem[]>(() => {
+    const rawText = props.text;
+    const cwd = baseCwd(props.cwd);
+    const cache = metas();
+    const out: CitationItem[] = [];
+    for (const path of cites().paths) {
+      const meta = cache[path];
+      if (!meta) continue;
+      out.push({
+        key: `file:${path}`,
+        label: meta.name,
+        title: meta.path,
+        kind: meta.artifact,
+        at: rawText.indexOf(path),
+        open: () => openFile(meta.path, path, cwd),
+      });
+    }
+    return out.sort((a, b) => (a.at < 0 ? Infinity : a.at) - (b.at < 0 ? Infinity : b.at));
+  });
+  const visible = createMemo(() => (expanded() ? items() : items().slice(0, 3)));
+  const hidden = createMemo(() => Math.max(0, items().length - 3));
   return (
-    <Show when={cites().paths.length > 0 || cites().links.length > 0}>
+    <Show when={items().length > 0 || cites().links.length > 0}>
       <div class="chat-citations">
-        <div class="chat-sources-head">
-          <span class="chat-sources-title">Sources</span>
-          <span class="chat-sources-count">{cites().paths.length + cites().links.length}</span>
-        </div>
-        <Show when={cites().links.length > 0}>
-          <LinkSourcesBar links={cites().links} text={props.text} />
+        <Show when={items().length > 0}>
+          <div class="citation-pills" role="list" aria-label="Files">
+            <For each={visible()}>
+              {(item, index) => (
+                <button
+                  type="button"
+                  class="cite-pill"
+                  role="listitem"
+                  title={item.title}
+                  onClick={() => item.open()}
+                >
+                  <span class="cite-num">{index() + 1}</span>
+                  <span class="cite-icon">
+                    <CitationIcon kind={item.kind} />
+                  </span>
+                  <span class="cite-label">{item.label}</span>
+                </button>
+              )}
+            </For>
+            <Show when={!expanded() && hidden() > 0}>
+              <button
+                type="button"
+                class="cite-pill cite-more"
+                title={`Show ${hidden()} more source${hidden() === 1 ? "" : "s"}`}
+                aria-label={`Show ${hidden()} more source${hidden() === 1 ? "" : "s"}`}
+                onClick={() => setExpanded(true)}
+              >
+                +{hidden()}
+              </button>
+            </Show>
+          </div>
         </Show>
-        <Show when={cites().paths.length > 0}>
-          <FileCards paths={cites().paths} cwd={props.cwd} onEditPath={props.onEditPath} />
-        </Show>
         <Show when={cites().links.length > 0}>
-          <LinkCards links={cites().links} />
+          <LinkSources links={cites().links} text={visibleReplyText(props.text)} />
         </Show>
       </div>
     </Show>

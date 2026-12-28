@@ -3,5 +3,16 @@
   "identifier": "default",
   "description": "Lumo is a localhost client: window controls plus opening feedback links.",
   "windows": ["main"],
-  "permissions": ["core:window:allow-show", "core:window:allow-close", "core:window:allow-minimize", "core:window:allow-is-fullscreen", "core:window:allow-set-fullscreen", "core:window:allow-is-maximized", "core:window:allow-maximize", "core:window:allow-unmaximize", "opener:default"]
+  "permissions": [
+    "core:window:allow-show",
+    "core:window:allow-close",
+    "core:window:allow-minimize",
+    "core:window:allow-is-fullscreen",
+    "core:window:allow-set-fullscreen",
+    "core:window:allow-is-maximized",
+    "core:window:allow-maximize",
+    "core:window:allow-unmaximize",
+    "opener:default",
+    { "identifier": "opener:allow-open-path", "allow": [{ "path": "**" }] }
+  ]
 }

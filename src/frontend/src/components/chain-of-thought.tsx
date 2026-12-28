@@ -263,10 +263,14 @@ function statusWord(state: RunAgentState, stopped: boolean): string {
 /** One lead block: foldable header + its subagent rows on the tree rail. */
 function LeadBlock(props: { run: AgentRun; index: number; state: RunState; open: boolean; onToggle: () => void }): JSX.Element {
   const run = () => props.run;
+  const visibleAgents = () => run().agents.filter((agent) => agentKind(agent, run()) !== "thought");
   const leadDone = () => run().agents.length > 0 && run().agents.every((agent) => (agent.state ?? "queued") === "done");
   const working = () => run().agents.filter((agent) => (agent.state ?? "queued") === "working").length;
   const showPill = () => props.state === "running" && working() > 0;
-  const subtitle = () => (run().result && leadDone() ? run().result : `${run().lead.name} leads ${run().agents.length} subagent${run().agents.length === 1 ? "" : "s"}`);
+  const subtitle = () =>
+    run().result && leadDone()
+      ? run().result
+      : `${run().lead.name} leads ${plural(visibleAgents().length, "subagent", "subagents")}`;
   const kidsId = () => `cot-kids-${run().id}`;
   return (
     <div class="cot-lead-block" style={`--lead-index:${props.index}`}>
@@ -297,7 +301,7 @@ function LeadBlock(props: { run: AgentRun; index: number; state: RunState; open:
       </button>
       <Show when={props.open}>
         <ul class="cot-kids" id={kidsId()} role="list">
-          <Index each={run().agents}>
+          <Index each={visibleAgents()}>
             {(agent, i) => {
               const a = () => agent();
               const st = () => a().state ?? "queued";
