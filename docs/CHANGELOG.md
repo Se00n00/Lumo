@@ -2,6 +2,39 @@
 
 What's new, what's fixed, and what's coming next in Lumo. Versions follow SemVer; the README carries highlights for the current release while this file holds the full record. Add each release at the top in the same commit as the version bump, then tag `vX.Y.Z` so CI builds the installers and publishes the matching section as the GitHub release body.
 
+### v0.1.0 — Files & Memory — Dec 29, 2026
+
+First follow-up to Lumo v0.0.1: full Lumo branding, inline chat file cards and attachments, dynamic latest-release downloads, Linux desktop packaging, and benchmark harnesses.
+
+#### Added
+
+- **Lumo branding and local paths.** Renamed the app, installer, packages, site, release links, Tauri identifier (`ai.lumo.app`), XDG directories (`~/.config/lumo`, `~/.local/share/lumo`, `~/.cache/lumo`) and environment variables (`LUMO_*`); local browser storage keys migrate from the old prefix.
+- **Inline chat files and attachments.** Composer accepts image, video, audio, CSV/TSV, text/code, PDF/office/archive files and website links; uploads stream into local data storage; replies extract cited files and URLs into preview/link cards with Open and Edit actions; history restores attachments. Agent file editing works through Lumo's shell/python tools with refreshed previews.
+- **Artifact and source UI.** Compact numbered source pills and an expandable interactive link-source bar, markdown artifact previews, Tauri `openPath` support for default-app opening, and bare agent replies without bubble background.
+- **Chat controls and sessions.** Refined composer controls, panel dismissal, centered follow-up suggestions, AI-generated 2–3 word session titles, stable recents ordering on rename, and collapsible persisted chain-of-thought.
+- **HyDE theme controls.** Download compatible HyDE themes locally with progress, choose installed themes/wallpapers, wallpaper brightness control, persistent Dither canvas across theme switches, and wallpaper image CSP allowance.
+- **Latest-release downloads and Linux desktop integration.** `/api/releases/latest` and `/update` resolve the latest GitHub release assets with repo fallback; site `Download latest version` button and in-app OS installer download; Tauri desktop entry template (`linux/lumo.desktop`) with icon; `packaging/install_linux_desktop.py` for user-level menu registration; CI publishes AppImage, `.deb`, `.rpm`, `.dmg`, `.exe`, and unsigned `.ipa` assets.
+- **Benchmarks.** GAIA validation harness with per-task CSV checkpoints and stricter/looser reply grading; BEAM-1M resumable Lumo adapter with L2 episodic memory and judge; benchmark TODO table with sizes, time, and request estimates.
+- **Desktop fixes.** Clamp WebKit zoom to 100% and block zoom gestures; added opener path permission; CSP wallpaper image support.
+
+#### Changed
+
+- Default `max_agent_steps` raised from `6` to `25` for multi-step agent runs.
+- Version bumped `0.0.1 → 0.1.0`; README app screenshot now references `public/assets/img/app-screenshot.png`; site version labels and manifest updated.
+- README `Benchmark results`: GAIA validation **75.2% (124/165)** for Lumo + `deepseek-v4.1-flash` via OpenCode Go after correcting 10 format-only grader false negatives (raw first pass 69.1%).
+
+#### Fixed
+
+- **GAIA reply grading:** number words/ordinals, numeric comma formatting, XML-tag punctuation boundaries, and numeric-list replies now match correctly; one known ground-truth typo remains a fail.
+- **Release/deprecation links:** removed hardcoded v0.0.1 asset URLs; downloads resolve from the latest GitHub release.
+- **Webview and file opening:** zoom gestures/keys blocked, Dither canvas stays mounted on theme switch, cited local files open with default apps.
+
+#### Install
+
+- **Linux (Debian / Ubuntu):** `sudo apt install ./Lumo_0.1.0_amd64.deb`
+- **Windows:** run `Lumo_0.1.0_x64-setup.exe`
+- **From source:** `uv sync`, then `PYTHONPATH=. uv run python -m src.setup`, `PYTHONPATH=. uv run python -m src.models.download`, `PYTHONPATH=. uv run python -m src.server`, and `cd src/frontend && npm install && npm run tauri:dev`.
+
 ### v0.0.1 — Dec 3, 2026
 
 First public release of Lumo: a real-time, local-first voice agent and desktop harness engineered to run end-to-end on a single 4 GB GPU or switch cleanly to cloud LLM backends. This is the complete first-release feature set.

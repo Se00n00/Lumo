@@ -78,7 +78,7 @@ export default function OverviewSlide({ t, onNavigate }: OverviewSlideProps): JS
             <i></i>
             <i></i>
             <i></i>
-            <span>Lumo · v0.0.1</span>
+            <span>Lumo · v0.1.0</span>
           </div>
           <img
             className="shot-img"

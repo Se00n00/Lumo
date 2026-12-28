@@ -120,7 +120,7 @@ export default function SiteHeader({
           </g>
         </svg>
         <span className="brand-word">Lumo</span>
-        <span className="brand-ver mono">v0.0.1</span>
+        <span className="brand-ver mono">v0.1.0</span>
       </a>
 
       <nav className="site-nav" aria-label={t("nav.primaryAria")}>

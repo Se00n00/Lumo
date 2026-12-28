@@ -186,13 +186,15 @@ Not an official GAIA test-leaderboard submission — validation split + local gr
 
 ## Changelog
 
-**v0.0.1 — First Light — Dec 3, 2026**
+**v0.1.0 — Files & Memory — Dec 29, 2026**
 
-- **Voice** — four-leg Silero VAD → Whisper-base STT → LLM → Kokoro-82M TTS loop with clause-streamed audio, 54 voices across 9 languages, full-duplex WebRTC calls, barge-in, and a fast single-shot lane measured at 551 ms TTFA on a 4 GB laptop GPU.
-- **Agent harness** — one planner with tag-narrowed specialists, 10 middleware layers, 28 MCP tools behind deny/confirm gates, Docker turn sandboxing, and three-tier L1/L2/L3 memory with SQLite sessions.
-- **Models** — pure-Rust offline engine (`lumo-infer`) for Whisper-base, Kokoro-82M, Qwen3-0.6B and Bonsai 2 27B PTQ1_0, cloud provider auto-discovery + in-app GitHub OAuth device login + BYOK for nine providers, live hot-swap, and OS-keychain API keys.
-- **Desktop & packaging** — Tauri 2 app on `:8004` with dictation, metrics, sessions, and a WebRTC overlay; relocatable CPython 3.12 runtime and native Linux AppImage / `.deb` / `.rpm`, macOS (Apple silicon) `.dmg`, and Windows `.exe` installers, plus an unsigned iOS `.ipa` and Android source build.
-- **License** — source-available under the Business Source License 1.1, converting to Apache 2.0 on 2030-12-31.
+- **Brand** — full VoiceRT → Lumo rename across app, site, identifiers, XDG paths (`~/.config/lumo`, `~/.local/share/lumo`, `~/.cache/lumo`) and release assets.
+- **Chat files** — composer attachments for image/video/audio/CSV/text/code/URL; inline file preview cards with Open/Edit; agent edits files in place; history restores attachments.
+- **Citations & UI** — numbered source pills, interactive link bar, markdown artifacts; bare agent replies, refined composer/panel behavior, AI session titles, stable recents, centered follow-ups.
+- **Themes** — local HyDE theme downloads with progress, wallpaper brightness, persistent Dither canvas, wallpaper CSP support.
+- **Downloads & Linux menu** — latest-release website/in-app downloads, Linux desktop entry template + `packaging/install_linux_desktop.py`, multi-OS release assets.
+- **Benchmarks** — GAIA validation **75.2% (124/165)** with `deepseek-v4.1-flash` via OpenCode Go (raw first pass 69.1%); BEAM-1M resumable adapter; benchmark TODO table.
+- **Desktop fixes** — 100% zoom clamp, block zoom gestures, opener path permission.
 
 Full feature list, install steps, fixes, and known gaps: [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
