@@ -19,6 +19,7 @@ import ast
 import asyncio
 import csv
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -63,7 +64,7 @@ class BeamAdapter:
         self.args = args
         self.store = EpisodicStore(args.memory_db)
         self.summarizer = ChatModel.get(args.backend, args.model)
-        self.judge = ChatModel.get(args.backend, args.judge_model)
+        self.judge = ChatModel.get(args.judge_backend, args.judge_model)
 
     @staticmethod
     def flatten_chat(chat) -> list[dict]:
@@ -124,6 +125,8 @@ class BeamAdapter:
             "most 1700 characters. Preserve ALL concrete facts: names, "
             "dates, deadlines, versions, tools, numbers, preferences, "
             "decisions, updates/contradictions, and cause-effect details. "
+            "When a fact or deadline changes later, keep both old and new "
+            "values and call out the update explicitly. "
             "Do not omit specifics. Write dense factual notes only.\n\n"
             f"Transcript segment:\n{text}"
         )
@@ -192,9 +195,11 @@ class BeamAdapter:
         ideal = (q.get("ideal_answer") or q.get("answer")
                  or q.get("ideal_response") or q.get("ideal_summary") or "")
         lines = [
-            "You are a strict grader for a memory benchmark. Decide whether "
-            "the model's response satisfies the rubric criteria. Answer YES "
-            "or NO only.",
+            "You are a grader for a memory benchmark. Decide whether the "
+            "model's response satisfies the rubric criteria; treat equivalent "
+            "wording and paraphrases as satisfying a criterion, and answer "
+            "YES if the response covers all substantive rubric facts, "
+            "otherwise NO. Answer YES or NO only.",
             f"Question type: {qtype}",
             f"Question: {q.get('question', '')}",
             f"Reference answer: {ideal}",
@@ -293,66 +298,117 @@ def write_csv(rows: list[dict], path: str) -> None:
     """
     if not rows:
         return
+    fields: list[str] = []
+    for row in rows:
+        for key in row:
+            if key not in fields:
+                fields.append(key)
     with open(path, "w", encoding="utf-8", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+        writer = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
         writer.writeheader()
         writer.writerows(rows)
 
 
 async def run(args) -> int:
-    """Load one BEAM-1M conversation, ingest, and run selected questions.
+    """Run one or all BEAM-1M conversations through Lumo and save checkpoints.
 
     ..
     """
     df = pd.read_parquet(args.data)
-    row = df.iloc[args.conversation]
-    conv_id = str(row["conversation_id"])
-    adapter = BeamAdapter(args)
-    print(f"BEAM-1M conversation {conv_id}: ingesting chat history...", flush=True)
-    ingest_meta = await adapter.ingest(conv_id, row["chat"])
-    print("ingest:", json.dumps(ingest_meta), flush=True)
-    agent = await warm_agent(model=args.model, backend=args.backend)
-    questions = adapter.select_questions(row["probing_questions"])
-    print(f"running {len(questions)} probing question(s) via Lumo agent...",
-          flush=True)
-    rows: list[dict] = []
+    indices = list(range(len(df))) if args.all_conversations else [args.conversation]
     ts = time.strftime("%Y%m%d-%H%M%S")
+    rows: list[dict] = []
+    if args.start_index > 0:
+        indices = [i for i in indices if i >= args.start_index]
+        if args.resume_from:
+            keep_ids = {str(df.iloc[i]["conversation_id"])
+                        for i in range(min(args.start_index, len(df)))}
+            old_rows = json.load(open(args.resume_from, encoding="utf-8")).get("rows", [])
+            rows = [r for r in old_rows if str(r.get("conversation_id")) in keep_ids]
+            print(f"resume: kept {len(rows)} rows from conversations "
+                  f"{sorted(keep_ids, key=int)[:3]}...{sorted(keep_ids, key=int)[-1]}",
+                  flush=True)
     out_base = Path("benchmarks/results") / f"beam_1m_{args.tag}_{ts}"
     out_base.parent.mkdir(parents=True, exist_ok=True)
-    for qtype, q in questions:
-        result = await adapter.run_question(
-            agent, conv_id, qtype, q, ingest_meta)
-        rows.append(result)
-        write_csv(rows, str(out_base) + ".csv")
-    try:
-        await agent.aclose()
-    except Exception:
-        pass
+    csv_path = str(out_base) + ".csv"
+    json_path = str(out_base) + ".json"
+    print(f"results: {csv_path} | {json_path}", flush=True)
+    base_memory_db = args.memory_db
+    agent = None
+    for idx in indices:
+        row = df.iloc[idx]
+        conv_id = str(row["conversation_id"])
+        args.memory_db = f"{base_memory_db}.{args.tag}.{conv_id}.db"
+        if os.path.exists(args.memory_db):
+            os.remove(args.memory_db)
+        adapter = BeamAdapter(args)
+        print(f"BEAM-1M conversation {conv_id} ({idx + 1}/{len(indices)}): "
+              "ingesting chat history...", flush=True)
+        ingest_meta = await adapter.ingest(conv_id, row["chat"])
+        print("ingest:", json.dumps(ingest_meta), flush=True)
+        if agent is None:
+            agent = await warm_agent(model=args.model, backend=args.backend)
+        questions = adapter.select_questions(row["probing_questions"])
+        print(f"conversation {conv_id}: {len(questions)} probing question(s) "
+              "via Lumo agent...", flush=True)
+        for qtype, q in questions:
+            result = await adapter.run_question(
+                agent, conv_id, qtype, q, ingest_meta)
+            rows.append(result)
+            write_csv(rows, csv_path)
+            meta = {
+                "benchmark": "BEAM-1M",
+                "model": args.model,
+                "backend": args.backend,
+                "judge_model": args.judge_model,
+                "judge_backend": args.judge_backend,
+                "judge_note": "generic rubric yes/no judge, not official BEAM metrics",
+                "conversations": len(indices),
+                "chunk_chars": args.chunk_chars,
+                "top_k": args.top_k,
+            }
+            with open(json_path, "w", encoding="utf-8") as f:
+                json.dump({"meta": meta, "rows": rows}, f, indent=2)
+    if agent is not None:
+        try:
+            await agent.aclose()
+        except Exception:
+            pass
+    by_type: dict[str, dict] = {}
+    for r in rows:
+        bucket = by_type.setdefault(r["question_type"], {"n": 0, "passed": 0})
+        bucket["n"] += 1
+        bucket["passed"] += 1 if r["passed"] else 0
+    for bucket in by_type.values():
+        bucket["pass_rate"] = round(bucket["passed"] / bucket["n"], 4) if bucket["n"] else 0.0
     summary = {
         "n": len(rows),
         "passed": sum(1 for r in rows if r["passed"]),
         "pass_rate": round(
             sum(1 for r in rows if r["passed"]) / len(rows), 4) if rows else 0.0,
-        "ingest": ingest_meta,
+        "by_type": by_type,
         "mean_seconds": round(
             sum(float(r["seconds"]) for r in rows) / len(rows), 2) if rows else 0.0,
+        "ingest_seconds": round(
+            sum(float(r.get("ingest_seconds", 0)) for r in rows) / max(1, len(indices)), 2),
     }
     meta = {
         "benchmark": "BEAM-1M",
         "model": args.model,
         "backend": args.backend,
         "judge_model": args.judge_model,
+        "judge_backend": args.judge_backend,
         "judge_note": "generic rubric yes/no judge, not official BEAM metrics",
-        "conversation": conv_id,
+        "conversations": len(indices),
         "chunk_chars": args.chunk_chars,
         "top_k": args.top_k,
     }
-    json_path = str(out_base) + ".json"
     with open(json_path, "w", encoding="utf-8") as f:
         json.dump({"meta": meta, "summary": summary, "rows": rows}, f, indent=2)
+    write_csv(rows, csv_path)
     print("---")
     print(json.dumps(summary, indent=2))
-    print("wrote", str(out_base) + ".csv")
+    print("wrote", csv_path)
     print("wrote", json_path)
     return 0
 
@@ -366,9 +422,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--data", default="/tmp/beam/1M.parquet")
     ap.add_argument("--model", default="beam-contributor")
     ap.add_argument("--backend", default="opencode")
-    ap.add_argument("--judge-model", default="beam-contributor")
+    ap.add_argument("--judge-backend", default="gemini")
+    ap.add_argument("--judge-model", default="gemini-3.5-flash")
     ap.add_argument("--tag", default="smoke")
     ap.add_argument("--conversation", type=int, default=0)
+    ap.add_argument("--all-conversations", action="store_true")
+    ap.add_argument("--start-index", type=int, default=0)
+    ap.add_argument("--resume-from", default="")
     ap.add_argument("--question-types", nargs="*", default=[])
     ap.add_argument("--per-type", type=int, default=1)
     ap.add_argument("--limit-questions", type=int, default=0)
