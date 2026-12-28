@@ -16,13 +16,14 @@ Usage:
       --suite gaia --limit 5 --tag smoke
   PYTHONPATH=. .venv/bin/python -u benchmarks/harness/eval.py \
       --suite tb21 --limit 25 --offset 25 --tag kaggle --backend bonsai
-Results: benchmarks/results/harness_<suite>_<tag>_<ts>.json
+Results: benchmarks/results/harness_<suite>_<tag>_<ts>.json and .csv
 (--suite all writes harness_all_<tag>_<ts>.json with per-suite summaries).
 --limit/--offset apply per suite; --level filters GAIA levels (TB 2.1
 tasks are all level 1).
 """
 import argparse
 import asyncio
+import csv
 import json
 import os
 import sys
@@ -230,6 +231,47 @@ class Benchmark:
         return out
 
 
+CSV_COLUMNS = (
+    "id", "suite", "level", "passed", "model", "backend", "timeout_s",
+    "seconds", "steps", "confirms", "timed_out", "expected", "checks",
+    "reply", "actions", "prompt",
+)
+
+
+def write_results_csv(rows: list, path: str, meta: dict | None = None) -> str:
+    """Write per-task harness rows to CSV for offline rechecking.
+
+    ..
+    """
+    meta = meta or {}
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=list(CSV_COLUMNS),
+                                extrasaction="ignore")
+        writer.writeheader()
+        for row in rows:
+            checks = row.get("checks") or []
+            actions = row.get("actions") or []
+            writer.writerow({
+                "id": row.get("id", ""),
+                "suite": row.get("suite", ""),
+                "level": row.get("level", ""),
+                "passed": "" if row.get("passed") is None else str(bool(row.get("passed"))).lower(),
+                "model": meta.get("model", ""),
+                "backend": meta.get("backend", ""),
+                "timeout_s": meta.get("timeout_s", ""),
+                "seconds": row.get("seconds", ""),
+                "steps": row.get("steps", ""),
+                "confirms": row.get("confirms", ""),
+                "timed_out": str(bool(row.get("timed_out"))).lower(),
+                "expected": row.get("expected", ""),
+                "checks": json.dumps(checks, ensure_ascii=False),
+                "reply": row.get("reply", ""),
+                "actions": ";".join(str(a) for a in actions),
+                "prompt": row.get("prompt_full") or row.get("prompt", ""),
+            })
+    return path
+
+
 class HarnessEval:
     """One warmed agent evaluating harness suites.
 
@@ -242,6 +284,7 @@ class HarnessEval:
         """
         self.args = args
         self.agent = None
+        self.csv_path = ""
 
     async def warm(self) -> None:
         """Warm one LLM-leg agent for all suites.
@@ -289,8 +332,17 @@ class HarnessEval:
             row = {"suite": suite, "id": task["id"],
                    "level": int(task.get("level", 1)),
                    "prompt": task["prompt"][:160],
+                   "prompt_full": task["prompt"],
+                   "expected": " | ".join(
+                       str(c.get("text", "")) for c in task.get("oracle") or []),
                    "passed": passed, "checks": checks, **res}
             rows.append(row)
+            if self.csv_path:
+                write_results_csv(rows, self.csv_path, {
+                    "model": self.args.model,
+                    "backend": self.args.backend,
+                    "timeout_s": self.args.timeout,
+                })
             mark = "PEND" if passed is None else ("OK " if passed else "FAIL")
             print(f"[{mark}] {suite}/{task['id']:32s} steps={res['steps']:2d} "
                   f"confirms={res['confirms']} {res['seconds']:6.1f}s "
@@ -325,7 +377,14 @@ def main() -> None:
             bench.refresh(suite)
         return
     suites = [args.suite] if args.suite != "all" else ["gaia", "tb21"]
+    ts = time.strftime("%Y%m%d-%H%M%S")
+    out_path = f"benchmarks/results/harness_{args.suite}_{args.tag}_{ts}.json"
+    csv_path = out_path[:-5] + ".csv"
+    meta = {"suite": args.suite, "model": args.model,
+            "backend": args.backend, "timeout_s": args.timeout}
     evaluator = HarnessEval(args)
+    evaluator.csv_path = csv_path
+    print(f"results: {out_path} | {csv_path}", flush=True)
     asyncio.run(evaluator.warm())
     rows = []
     summaries = {}
@@ -342,14 +401,11 @@ def main() -> None:
         else summaries[suites[0]]
     print("---")
     print(json.dumps(summary, indent=2))
-    ts = time.strftime("%Y%m%d-%H%M%S")
-    out_path = (f"benchmarks/results/harness_{args.suite}_{args.tag}_{ts}.json")
     with open(out_path, "w", encoding="utf-8") as f:
-        json.dump({"meta": {"suite": args.suite, "model": args.model,
-                            "backend": args.backend,
-                            "timeout_s": args.timeout},
-                   "summary": summary, "rows": rows}, f, indent=2)
+        json.dump({"meta": meta, "summary": summary, "rows": rows}, f, indent=2)
+    write_results_csv(rows, csv_path, meta)
     print(f"wrote {out_path}")
+    print(f"wrote {csv_path}")
 
 
 if __name__ == "__main__":

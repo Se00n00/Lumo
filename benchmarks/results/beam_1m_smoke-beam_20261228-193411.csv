@@ -1,0 +1,10 @@
+conversation_id,question_type,question,ideal_answer,rubric,reply,passed,judge_raw,seconds,steps,timed_out,actions,retrievals,memory_hits,messages,chunks,stored,errors
+1,information_extraction,"What versions of the frontend framework, backend runtime, and database did I say I was starting the project with?","React 18.2 for the frontend, Node.js 18 for the backend, and PostgreSQL 14 for memory storage.","[""LLM response should state: React 18.2 for the frontend"", ""LLM response should state: Node.js 18 for the backend"", ""LLM response should state: PostgreSQL 14 for memory storage""]","You said you were starting with React 18.2 on the frontend, Node.js 18 on the backend, and PostgreSQL 14 for the database.
+
+Sources:
+- /tmp/eval-task-b52be1au (memory excerpt, March 01 2024 project setup)",False,NO,314.67,0,False,,"[{""id"": 108, ""score"": 0.18}, {""id"": 64, ""score"": 0.1798}, {""id"": 55, ""score"": 0.1798}, {""id"": 4, ""score"": 0.1797}, {""id"": 3, ""score"": 0.1797}, {""id"": 88, ""score"": 0.1599}, {""id"": 84, ""score"": 0.1599}, {""id"": 82, ""score"": 0.1599}]",8,1710,113,111,0
+1,knowledge_update,What is the deadline for completing my language detection module?,"March 18, 2024","[""LLM response should state: March 18, 2024""]","Based on your memory, the deadline for completing the language detection module (tied to the DeepL v2 integration) is **March 25, 2024**.
+
+Sources:
+- Memory 1: DeepL v2 integration deadline March 25, 2024
+- Memory 8: DeepL API v2 integration deadline March 25, 2024",False,NO,314.67,0,False,,"[{""id"": 14, ""score"": 0.2497}, {""id"": 12, ""score"": 0.2497}, {""id"": 3, ""score"": 0.2496}, {""id"": 77, ""score"": 0.2124}, {""id"": 37, ""score"": 0.2122}, {""id"": 26, ""score"": 0.2122}, {""id"": 20, ""score"": 0.2122}, {""id"": 18, ""score"": 0.2122}]",8,1710,113,111,0

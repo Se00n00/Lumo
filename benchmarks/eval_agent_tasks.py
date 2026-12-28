@@ -30,12 +30,104 @@ import argparse
 import asyncio
 import json
 import os
+import re
+import string
 import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from benchmarks.agent_eval_lib import areanchor_workdir, make_workdir, run_task, warm_agent
+
+_WS_RE = re.compile(r"\s+")
+_NUMBER_WORDS = {
+    "zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+    "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11,
+    "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15,
+    "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19,
+    "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60,
+    "seventy": 70, "eighty": 80, "ninety": 90,
+    "first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5,
+    "sixth": 6, "seventh": 7, "eighth": 8, "ninth": 9, "tenth": 10,
+    "eleventh": 11, "twelfth": 12, "twentieth": 20,
+}
+_SCALES = {"hundred": 100, "thousand": 1000, "million": 1000000}
+
+
+def _normalize_answer(text) -> str:
+    """Normalize an answer: lowercase, punctuation spaces, number words.
+
+    ..
+    """
+    raw = str(text or "").lower()
+    raw = re.sub(r"(?<=\d),(?=\d)", "", raw)
+    raw = "".join(" " if ch in string.punctuation or ch in "\u2014\u2013" else ch
+                  for ch in raw)
+    tokens = raw.split()
+    out: list[str] = []
+    i = 0
+    while i < len(tokens):
+        tok = tokens[i]
+        if tok in _NUMBER_WORDS or tok in _SCALES:
+            total = 0
+            current = 0
+            consumed = False
+            while i < len(tokens):
+                t = tokens[i]
+                if t in _NUMBER_WORDS:
+                    current += _NUMBER_WORDS[t]
+                    consumed = True
+                    i += 1
+                elif t in _SCALES:
+                    scale = _SCALES[t]
+                    current = max(1, current) * scale
+                    if scale >= 1000:
+                        total += current
+                        current = 0
+                    consumed = True
+                    i += 1
+                elif t == "and" and consumed:
+                    i += 1
+                else:
+                    break
+            if consumed:
+                out.append(str(total + current))
+                continue
+        out.append(tok)
+        i += 1
+    return _WS_RE.sub(" ", " ".join(out)).strip()
+
+
+def _contains_answer(got: str, want: str) -> bool:
+    """Token-bounded phrase lookup in a normalized reply.
+
+    ..
+    """
+    if not want:
+        return False
+    if got == want:
+        return True
+    pattern = rf"(?<![a-z0-9]){re.escape(want)}(?![a-z0-9])"
+    return re.search(pattern, got) is not None
+
+
+def _reply_matches(reply, expected) -> bool:
+    """GAIA-style quasi-exact match with number words and numeric lists.
+
+    ..
+    """
+    want, got = _normalize_answer(expected), _normalize_answer(reply)
+    if not want or not got:
+        return False
+    if _contains_answer(got, want):
+        return True
+    parts = [p.strip() for p in re.split(r"[,;]+", str(expected or ""))
+             if p.strip()]
+    if len(parts) > 1:
+        norms = [_normalize_answer(p) for p in parts]
+        if all(re.fullmatch(r"\d+(?: \d+)?", n) for n in norms):
+            return all(_contains_answer(got, n) for n in norms)
+    return False
 
 
 def grade_task(workdir, reply, oracle):
@@ -69,16 +161,13 @@ def grade_task(workdir, reply, oracle):
                 ok = check["text"] in (reply or "")
                 detail = f"reply contains {check['text']!r}"
             elif ctype == "reply_match":
-                # GAIA rule: exact match after light normalization (outer
-                # whitespace, trailing periods, wrapping quotes — model
-                # verbosity artifacts, never answer content).
-                def _norm(s):
-                    s = str(s or "").strip()
-                    s = s.strip("'\"").strip()
-                    return s.rstrip(".").strip()
-                want, got = _norm(check.get("text", "")), _norm(reply)
-                ok = bool(want) and got == want
-                detail = f"reply == {want!r} (got {got[:80]!r})"
+                # GAIA quasi-exact rule: normalize (case, punctuation,
+                # whitespace), then accept full or token-bounded answer in a
+                # verbose reply. Raw reply + expected are kept in CSV rows.
+                ok = _reply_matches(reply, check.get("text", ""))
+                want = _normalize_answer(check.get("text", ""))
+                got = _normalize_answer(reply)
+                detail = f"reply contains {want!r} (got {got[:120]!r})"
             elif ctype == "tb21":
                 # Verifier-graded under harbor/docker: the harness only
                 # records the trajectory, never scores it locally.

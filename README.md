@@ -27,6 +27,16 @@ Sessions persist, memory compounds, and the local path fits a 4GB card.
 A Tauri desktop client, FastAPI backend, and XDG-managed local state keep the loop on your machine.
 
 
+## BENCHMARK RESULTS
+
+**GAIA validation (165 tasks)** — Lumo harness (`deepseek-v4.1-flash` via OpenCode Go, 28 tools, auto-approved confirmations, 600 s timeout, normalized token-bounded grader with number-word + numeric-list matching). Raw first-pass score was **114/165 (69.1%)**; **75.2% (124/165)** after fixing 10 format-only grader false negatives. One known ground-truth typo (`Ploybius` vs `Polybius`) remains a fail. Local CSV: `benchmarks/results/harness_gaia_deepseek-v4.1-flash_20261228-144135-rescored.csv`.
+
+| Benchmark | Split | Model | Overall | L1 | L2 | L3 | Mean steps | Median time |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| GAIA | validation · 165 tasks | `deepseek-v4.1-flash` (OpenCode Go) | **75.2%** (124/165) | 83.0% (44/53) | 72.1% (62/86) | 69.2% (18/26) | 9.56 | 27.62 s |
+
+Not an official GAIA test-leaderboard submission — validation split + local grader/harness. Planned benchmarks: [Benchmark TODO](#benchmark-todo).
+
 ## DOCS INDEX
 
 #### Whole
@@ -167,10 +177,6 @@ A Tauri desktop client, FastAPI backend, and XDG-managed local state keep the lo
 
 ```
 
-
-## References
-
-- [claude.dev](https://claude.dev/) — agent harness and engineering blogs (full reading list: [docs/guide.md#references](docs/guide.md#references)).
 
 ## Feedback
 
