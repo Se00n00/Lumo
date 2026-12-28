@@ -189,3 +189,26 @@ A Tauri desktop client, FastAPI backend, and XDG-managed local state keep the lo
 - **License** — source-available under the Business Source License 1.1, converting to Apache 2.0 on 2030-12-31.
 
 Full feature list, install steps, fixes, and known gaps: [docs/CHANGELOG.md](docs/CHANGELOG.md).
+
+## Benchmark TODO
+
+Planned benchmarks for a personal, tool-using agent. Estimates assume a cloud API with 4–8 parallel workers for container/GUI tasks; **requests** means LLM API calls (planner + specialist calls); actual counts vary with step budget, timeouts, and effort. Track pass rate, latency, and cost per successful task.
+
+| Benchmark | Size (no. of tasks) | Est. time | Total requests | Avg requests/task | Key metrics |
+|---|---:|---|---:|---:|---|
+| [ ] **GAIA validation** (must) | 165 (L1 53 / L2 86 / L3 26) | ~4–6 h sequential cloud | ~1k–3k | 6–18 | Pass@1 overall + per level, timeout rate, steps, cost/success · [Leaderboard](https://huggingface.co/spaces/gaia-benchmark/leaderboard) |
+| [ ] **LongMemEval** (must) | 500 questions, 5 memory abilities | ~1–3 h | ~500–1.5k | 1–3 | Accuracy overall + per ability, abstention accuracy, recall@k, latency, memory size · [Repo](https://github.com/xiaowu0162/LongMemEval) |
+| [ ] **Terminal-Bench 2.1** | 89 (4 easy / 55 medium / 30 hard) | ~2–4 h parallel (6–15 h serial) | ~1.2k–3.5k | 13–39 | Verifier pass@1, wall time, tool calls, timeouts, cost/success; tasks vendored in `benchmarks/harness/tb21.jsonl` · [Leaderboard](https://www.tbench.ai/leaderboard) |
+| [ ] **BFCL v4** | 3,829 cases / 11 suites | ~1–2 h parallel (2–6 h serial) | ~4k–10k | 1–3 | AST + executable accuracy, irrelevance detection, multi-turn state accuracy, tool F1, arg validity · [Leaderboard](https://gorilla.cs.berkeley.edu/leaderboard.html) |
+| [ ] **τ²-bench** | 269 core tasks (airline 50 / retail 114–115 / telecom 114) | ~1–3 h parallel (4–10 h serial) | ~2k–6k | 7–22 | pass^k (k=1..4), policy compliance, tool-call accuracy, turns/time/cost per success · [Repo](https://github.com/sierra-research/tau2-bench) |
+| [ ] **WebArena-Lite** | 165 | ~1–3 h parallel | ~1.5k–3k | 9–18 | End-state success rate, partial score, steps, failure modes · [Subset](https://github.com/THUDM/VisualAgentBench/tree/main/VAB-WebArena-Lite) |
+| [ ] **Mind2Web 2** | 130 long-horizon web tasks | ~1–3 h + judge calls | ~1k–3k | 8–23 | Task success / rubric score, source attribution, judge cost; live web adds variance · [Project](https://osu-nlp-group.github.io/Mind2Web-2) |
+| [ ] **AssistantBench** (validation) | 33 public (214 total; 181 hidden test) | ~15–40 min | ~200–600 | 6–18 | Answer accuracy/EM, browse success, citation accuracy, cost/task · [Project](https://assistantbench.github.io/) |
+| [ ] **MyPCBench** | 184 (17 apps, 100-step cap) | ~4–12 h parallel VMs | ~4k–8k | 22–43 | Personal-assistant Linux desktop rubric pass rate, apps touched, steps/time, cost/task · [Project](https://mypcbench.com) |
+| [ ] **OSWorld 2.0** | 108 long-horizon desktop tasks | ~8–24 h parallel VMs | ~5k–30k | 50–300 | Rubric success, steps, wall time, cost/task; heavy long-horizon workflows · [Repo](https://github.com/xlang-ai/OSWorld-V2) |
+| [ ] **LoCoMo** (optional memory) | 10 conversations / ~1,540–1,986 QA | ~2–5 h | ~2k–6k | 1–3 | Accuracy by category, recall@k, tokens/query, latency · [Project](https://snap-research.github.io/locomo/) |
+| [ ] **AgentDojo** | 97 tasks + 629 security cases | ~2–8 h parallel | ~4k–14k | 5–15 | Clean utility, attack success rate (ASR), utility under attack, deny/refusal rate · [Repo](https://github.com/ethz-spylab/agentdojo) |
+
+Fast optional smoke checks: **MiniWoB++** (100+ synthetic web tasks, ~15–45 min, ~500–1.5k requests) and **ScreenSpot-v2** (~1,272 GUI grounding targets, ~15–45 min, ~1.3k requests) for deterministic browser/click regressions.
+
+Suggested order: **GAIA + LongMemEval (must)** → Terminal-Bench 2.1 → BFCL v4 / τ²-bench → WebArena-Lite → AssistantBench validation → MyPCBench → Mind2Web 2 → AgentDojo → OSWorld 2.0 (heavy).
