@@ -22,7 +22,7 @@ const zh = {
   "hero.taglineA": "开口。它思考。",
   "hero.taglineB": "事情已完成。",
   "hero.lede": "Lumo 把你的声音变成完成的工作。亚秒级语音循环、28 个工具的智能体框架，以及长期留存的记忆——运行在你自己机器上，或使用你已在用的云端模型。",
-  "hero.ctaPrimary": "下载 v0.1.0",
+  "hero.ctaPrimary": "下载 v0.1.1",
   "hero.ctaSecondary": "浏览功能胶卷",
   "hero.meta1": "Linux · macOS · Windows · iOS · Android",
   "hero.meta2": "源码可用 · BSL 1.1",
@@ -175,7 +175,7 @@ const zh = {
   "s6.token": "30 天设备令牌",
   "s6.mobile": "ANDROID 伴侣",
 
-  "download.label": "下载 / v0.1.0",
+  "download.label": "下载 / v0.1.1",
   "download.titleA": "亲自上手。",
   "download.titleB": "或者只管开口。",
   "download.lede": "获取 Linux、macOS 或 Windows 的原生安装包，然后在应用内配对 iOS 或 Android 手机。一切都在你的机器上运行；云端密钥可选。",
@@ -216,7 +216,7 @@ const zh = {
 
   "manifest.label": "发布清单",
   "manifest.versionLabel": "版本",
-  "manifest.versionVal": "v0.1.0 · Files & Memory",
+  "manifest.versionVal": "v0.1.1 · Release Fixes",
   "manifest.dateLabel": "发布日期",
   "manifest.dateVal": "2026 年 12 月 29 日",
   "manifest.engineLabel": "离线引擎",

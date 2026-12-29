@@ -64,9 +64,9 @@ npm run tauri:build -- --bundles dmg                # macOS arm64: .dmg
 ```
 
 Artifacts land under `src/frontend/src-tauri/target/release/bundle/<kind>/`:
-`Lumo_0.1.0_amd64.AppImage`, `Lumo_0.1.0_amd64.deb`,
-`Lumo-0.1.0-1.x86_64.rpm`, `Lumo_0.1.0_aarch64.dmg` and
-`Lumo_0.1.0_x64-setup.exe`. The Linux AppImage bundler (`linuxdeploy`)
+`Lumo_0.1.1_amd64.AppImage`, `Lumo_0.1.1_amd64.deb`,
+`Lumo-0.1.1-1.x86_64.rpm`, `Lumo_0.1.1_aarch64.dmg` and
+`Lumo_0.1.1_x64-setup.exe`. The Linux AppImage bundler (`linuxdeploy`)
 scans the bundled backend; `build_release.py` adds the bundled library
 directories to `LD_LIBRARY_PATH` so its dependency pass resolves them. The
 macOS DMG is unsigned; on first launch clear the quarantine flag or allow it
@@ -131,7 +131,7 @@ checks the tag against the top `docs/CHANGELOG.md` version and uploads to that
 release without moving the tag. Windows and macOS installers cannot be built on
 Linux; use the workflow or a native machine. The unsigned iOS `.ipa` is
 expected at `src/frontend/src-tauri/gen/apple/build/arm64/Lumo.ipa` and is
-uploaded as `Lumo_0.1.0_unsigned.ipa`.
+uploaded as `Lumo_0.1.1_unsigned.ipa`.
 
 ## First run
 

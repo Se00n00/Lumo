@@ -20,7 +20,7 @@ const en = {
   "hero.taglineA": "Speak. It thinks.",
   "hero.taglineB": "It's done.",
   "hero.lede": "Lumo turns your voice into finished work. A sub-second speech loop, a 28-tool agent harness and memory that stays — on your own machine, or with the cloud models you already use.",
-  "hero.ctaPrimary": "Download v0.1.0",
+  "hero.ctaPrimary": "Download v0.1.1",
   "hero.ctaSecondary": "Explore the feature reel",
   "hero.meta1": "Linux · macOS · Windows · iOS · Android",
   "hero.meta2": "Source-available · BSL 1.1",
@@ -173,7 +173,7 @@ const en = {
   "s6.token": "30-DAY DEVICE TOKEN",
   "s6.mobile": "ANDROID COMPANION",
 
-  "download.label": "Download / v0.1.0",
+  "download.label": "Download / v0.1.1",
   "download.titleA": "Take the wheel.",
   "download.titleB": "Or just talk.",
   "download.lede": "Grab the native installer for Linux, macOS or Windows, then pair your iOS or Android phone from inside the app. Everything runs on your machine; cloud keys are optional.",
@@ -214,7 +214,7 @@ const en = {
 
   "manifest.label": "Release manifest",
   "manifest.versionLabel": "Version",
-  "manifest.versionVal": "v0.1.0 · Files & Memory",
+  "manifest.versionVal": "v0.1.1 · Release Fixes",
   "manifest.dateLabel": "Published",
   "manifest.dateVal": "Dec 29, 2026",
   "manifest.engineLabel": "Offline engine",

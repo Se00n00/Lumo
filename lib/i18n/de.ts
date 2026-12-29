@@ -22,7 +22,7 @@ const de = {
   "hero.taglineA": "Sprich. Es denkt.",
   "hero.taglineB": "Fertig.",
   "hero.lede": "Lumo macht aus deiner Stimme fertige Arbeit. Eine Sprachschleife unter einer Sekunde, ein Agent-Harness mit 28 Werkzeugen und ein Gedächtnis, das bleibt — auf deinem eigenen Rechner oder mit den Cloud-Modellen, die du schon nutzt.",
-  "hero.ctaPrimary": "v0.1.0 herunterladen",
+  "hero.ctaPrimary": "v0.1.1 herunterladen",
   "hero.ctaSecondary": "Feature-Reel ansehen",
   "hero.meta1": "Linux · macOS · Windows · iOS · Android",
   "hero.meta2": "Quelloffen verfügbar · BSL 1.1",
@@ -175,7 +175,7 @@ const de = {
   "s6.token": "30-TAGE-GERÄTETOKEN",
   "s6.mobile": "ANDROID-BEGLEITER",
 
-  "download.label": "Download / v0.1.0",
+  "download.label": "Download / v0.1.1",
   "download.titleA": "Übernimm das Steuer.",
   "download.titleB": "Oder sprich einfach.",
   "download.lede": "Hol dir den nativen Installer für Linux, macOS oder Windows und kopple dann dein iOS- oder Android-Telefon direkt aus der App. Alles läuft auf deinem Rechner; Cloud-Schlüssel sind optional.",
@@ -216,7 +216,7 @@ const de = {
 
   "manifest.label": "Release-Manifest",
   "manifest.versionLabel": "Version",
-  "manifest.versionVal": "v0.1.0 · Files & Memory",
+  "manifest.versionVal": "v0.1.1 · Release Fixes",
   "manifest.dateLabel": "Veröffentlicht",
   "manifest.dateVal": "29. Dez. 2026",
   "manifest.engineLabel": "Offline-Engine",

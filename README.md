@@ -186,6 +186,10 @@ Not an official GAIA test-leaderboard submission — validation split + local gr
 
 ## Changelog
 
+**v0.1.1 — Release Fixes — Dec 29, 2026**
+
+- **Packaging** — Windows inference compile fix (`bonsai.rs` mmap cfg-gating), pinned Python-runtime download without GitHub API dependency, Linux releases ship deb/rpm (AppImage dropped until linuxdeploy handles bundled Python/PyAV libs), CI backend python selection hardening.
+
 **v0.1.0 — Files & Memory — Dec 29, 2026**
 
 - **Brand** — full VoiceRT → Lumo rename across app, site, identifiers, XDG paths (`~/.config/lumo`, `~/.local/share/lumo`, `~/.cache/lumo`) and release assets.

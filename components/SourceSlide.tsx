@@ -165,7 +165,7 @@ export default function SourceSlide({ t, onNavigate }: SourceSlideProps): JSX.El
             </a>
           </div>
           <p className="manifest-note mono">
-            LUMO / 0.1.0 / <span>{t("manifest.engineVal")}</span>
+            LUMO / 0.1.1 / <span>{t("manifest.engineVal")}</span>
           </p>
         </aside>
       </div>

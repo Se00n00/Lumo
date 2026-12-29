@@ -2,6 +2,23 @@
 
 What's new, what's fixed, and what's coming next in Lumo. Versions follow SemVer; the README carries highlights for the current release while this file holds the full record. Add each release at the top in the same commit as the version bump, then tag `vX.Y.Z` so CI builds the installers and publishes the matching section as the GitHub release body.
 
+### v0.1.1 — Release Fixes — Dec 29, 2026
+
+Packaging fixes after the v0.1.0 release workflow failed on Linux AppImage, macOS backend, and Windows backend jobs; iOS succeeded.
+
+#### Fixed
+
+- **Windows inference build.** `src/models/inference/src/bonsai.rs` used Unix-only `mmap`/`AsRawFd` unconditionally, breaking `cargo build` on Windows. Unix types and calls are now `#[cfg(unix)]`-gated; Bonsai load returns a clean error off Unix.
+- **Python runtime download.** `packaging/fetch_python.py` now downloads a pinned python-build-standalone asset directly (tag `20261215`) instead of depending on the unauthenticated GitHub “latest release” API, which can rate-limit on shared CI runners. API lookup remains as fallback.
+- **Linux release bundles.** Linux now ships `deb` + `rpm` only. AppImage bundling via linuxdeploy fails on the fresh bundled Python/PyAV libraries (`libcrypt.so.1`, hashed `av.libs` siblings) even though deb/rpm build cleanly; AppImage returns when that packaging issue is solved.
+- **CI backend step.** The release workflow now selects `python` or `python3` explicitly and prints its version before building the bundled backend.
+
+#### Install
+
+- **Linux (Debian / Ubuntu):** `sudo apt install ./Lumo_0.1.1_amd64.deb`
+- **Windows:** run `Lumo_0.1.1_x64-setup.exe`
+- **From source:** `uv sync`, then `PYTHONPATH=. uv run python -m src.setup`, `PYTHONPATH=. uv run python -m src.models.download`, `PYTHONPATH=. uv run python -m src.server`, and `cd src/frontend && npm install && npm run tauri:dev`.
+
 ### v0.1.0 — Files & Memory — Dec 29, 2026
 
 First follow-up to Lumo v0.0.1: full Lumo branding, inline chat file cards and attachments, dynamic latest-release downloads, Linux desktop packaging, and benchmark harnesses.

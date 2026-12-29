@@ -22,7 +22,7 @@ const es = {
   "hero.taglineA": "Habla. Lo piensa.",
   "hero.taglineB": "Hecho.",
   "hero.lede": "Lumo convierte tu voz en trabajo terminado. Un bucle de voz de menos de un segundo, un harness de agente con 28 herramientas y memoria que permanece — en tu propia máquina o con los modelos en la nube que ya usas.",
-  "hero.ctaPrimary": "Descargar v0.1.0",
+  "hero.ctaPrimary": "Descargar v0.1.1",
   "hero.ctaSecondary": "Ver el reel de funciones",
   "hero.meta1": "Linux · macOS · Windows · iOS · Android",
   "hero.meta2": "Código disponible · BSL 1.1",
@@ -175,7 +175,7 @@ const es = {
   "s6.token": "TOKEN DE DISPOSITIVO DE 30 DÍAS",
   "s6.mobile": "COMPAÑERO ANDROID",
 
-  "download.label": "Descargar / v0.1.0",
+  "download.label": "Descargar / v0.1.1",
   "download.titleA": "Toma el volante.",
   "download.titleB": "O simplemente habla.",
   "download.lede": "Descarga el instalador nativo para Linux, macOS o Windows y luego empareja tu teléfono iOS o Android desde la app. Todo se ejecuta en tu máquina; las claves en la nube son opcionales.",
@@ -216,7 +216,7 @@ const es = {
 
   "manifest.label": "Manifiesto de lanzamiento",
   "manifest.versionLabel": "Versión",
-  "manifest.versionVal": "v0.1.0 · Files & Memory",
+  "manifest.versionVal": "v0.1.1 · Release Fixes",
   "manifest.dateLabel": "Publicado",
   "manifest.dateVal": "29 dic 2026",
   "manifest.engineLabel": "Motor sin conexión",

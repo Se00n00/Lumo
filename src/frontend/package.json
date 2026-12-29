@@ -1,6 +1,6 @@
 {
   "name": "lumo-tauri",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Lumo desktop shell: Tauri window plus bundled src.server backend on :8004.",
   "type": "module",
