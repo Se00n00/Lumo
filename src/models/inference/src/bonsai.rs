@@ -7,8 +7,10 @@
 //! `BonsaiModel::generate`; used by the inference coordinator.
 
 use std::collections::{HashMap, HashSet};
+#[cfg(unix)]
 use std::ffi::c_void;
 use std::fs::File;
+#[cfg(unix)]
 use std::os::unix::io::AsRawFd;
 use std::path::{Path, PathBuf};
 use std::thread;
@@ -21,9 +23,12 @@ const MODEL_FILE: &str = "Ternary-Bonsai-2-27B-PTQ1_0.gguf";
 const HADAMARD_BLOCK: usize = 1024;
 const MAX_CTX: usize = 2048;
 
+#[cfg(unix)]
 const PROT_READ: i32 = 1;
+#[cfg(unix)]
 const MAP_PRIVATE: i32 = 2;
 
+#[cfg(unix)]
 extern "C" {
     fn mmap(
         addr: *mut c_void,
@@ -43,25 +48,33 @@ struct Mmap {
 
 impl Mmap {
     fn open(path: &Path) -> Result<Self, String> {
-        let file = File::open(path).map_err(|e| format!("open {}: {e}", path.display()))?;
-        let len = file
+        let _file = File::open(path).map_err(|e| format!("open {}: {e}", path.display()))?;
+        let len = _file
             .metadata()
             .map_err(|e| format!("stat {}: {e}", path.display()))?
             .len() as usize;
         if len == 0 {
             return Err(format!("empty file: {}", path.display()));
         }
+        #[cfg(unix)]
         let ptr = unsafe {
             mmap(
                 std::ptr::null_mut(),
                 len,
                 PROT_READ,
                 MAP_PRIVATE,
-                file.as_raw_fd(),
+                _file.as_raw_fd(),
                 0,
             )
         };
+        #[cfg(not(unix))]
+        let ptr: *mut u8 = std::ptr::null_mut();
+        #[cfg(unix)]
         if ptr.is_null() || ptr == usize::MAX as *mut c_void {
+            return Err(format!("mmap failed: {}", path.display()));
+        }
+        #[cfg(not(unix))]
+        if ptr.is_null() {
             return Err(format!("mmap failed: {}", path.display()));
         }
         Ok(Self {
@@ -77,6 +90,7 @@ impl Mmap {
 
 impl Drop for Mmap {
     fn drop(&mut self) {
+        #[cfg(unix)]
         unsafe {
             munmap(self.ptr as *mut c_void, self.len);
         }

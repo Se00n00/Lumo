@@ -29,6 +29,13 @@ TRIPLES = {
     "windows": "x86_64-pc-windows-msvc",
 }
 PYTHON_SERIES = "3.12"
+PINNED_TAG = "20261215"
+PINNED_ASSETS = {
+    "linux": "cpython-3.12.16+20261215-x86_64-unknown-linux-gnu-install_only.tar.gz",
+    "macos-arm64": "cpython-3.12.16+20261215-aarch64-apple-darwin-install_only.tar.gz",
+    "macos-x64": "cpython-3.12.16+20261215-x86_64-apple-darwin-install_only.tar.gz",
+    "windows": "cpython-3.12.16+20261215-x86_64-pc-windows-msvc-install_only.tar.gz",
+}
 
 
 def host_target() -> str:
@@ -145,6 +152,18 @@ class PythonRuntime:
         existing = self.interpreter()
         if existing.is_file() and not self.force:
             return existing
+        pinned = PINNED_ASSETS.get(self.target) if not self.tag else None
+        if pinned:
+            try:
+                self.release_tag = PINNED_TAG
+                archive = self.download(pinned)
+                try:
+                    self.extract(archive)
+                finally:
+                    archive.unlink(missing_ok=True)
+                return self.interpreter()
+            except Exception:
+                pass
         release = self.release()
         self.release_tag = str(release.get("tag_name", ""))
         name = self.asset_name(release)
