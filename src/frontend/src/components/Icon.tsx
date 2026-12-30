@@ -27,7 +27,8 @@ export type IconName =
   | "check"
   | "alert-triangle"
   | "lock"
-  | "layers";
+  | "layers"
+  | "gauge";
 
 const ICONS: Record<IconName, () => JSX.Element> = {
   activity: () => (
@@ -105,6 +106,12 @@ const ICONS: Record<IconName, () => JSX.Element> = {
     <>
       <path d="M18 6 6 18" />
       <path d="m6 6 12 12" />
+    </>
+  ),
+  gauge: () => (
+    <>
+      <path d="m12 14 4-4" />
+      <path d="M3.34 19a10 10 0 1 1 17.32 0" />
     </>
   ),
   "chevron-down": () => <path d="m6 9 6 6 6-6" />,

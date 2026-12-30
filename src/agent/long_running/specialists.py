@@ -1,4 +1,4 @@
-"""Planner -> specialist handoff: one model, three simulated subagents.
+"""Planner -> specialist handoff: one model, simulated subagents + skilled.
 
 Declarative deepagents ``SubAgent`` specs (shell-use / browser-use /
 computer-use) that all bind the SAME warmed chat model — the simulation:
@@ -69,4 +69,22 @@ def build_specialists(model, pool, *, backend=None, confirmer=None,
             "model": model,
             "middleware": middleware,
         })
+    # Skill-backed subagent: created by the main agent via task() after it
+    # searches/loads a skill (search_skills/skill are Main-only, so this
+    # subagent never carries skill tools). It gets every execution tag
+    # group — the full toolset a loaded skill may need — but no planning
+    # tools, and no task tool (deepagents subagents cannot nest).
+    specs.append({
+        "name": "skilled",
+        "description": SPECIALIST_DESCRIPTIONS["skilled"],
+        "system_prompt": SPECIALIST_SLIVER % (
+            "skilled", SPECIALIST_WARNINGS.get("skilled", "")),
+        "tools": build_execution_tools(
+            pool, tags={"ShellUse", "BrowserUse", "ComputerUse"}),
+        "model": model,
+        "middleware": [
+            TrimObservationsMiddleware(limit=limit),
+            PolicyMiddleware(confirmer=confirmer),
+        ],
+    })
     return specs

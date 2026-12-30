@@ -1,0 +1,11 @@
+/* Solid port: digit roll replaces GoodUI NumberFlow (keyed remount replays it) */
+.gp-roll { display: inline-flex; line-height: 1; }
+.gp-wheel { position: relative; display: inline-block; height: 1.15em; overflow: hidden; }
+.gp-digit { display: block; line-height: 1.15em; animation: gp-in 500ms cubic-bezier(0.34, 1.45, 0.64, 1) both; }
+@keyframes gp-in {
+  from { transform: translateY(0.25em); opacity: 0; filter: blur(2px); }
+  to { transform: translateY(0); opacity: 1; filter: blur(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gp-digit { animation: none; }
+}

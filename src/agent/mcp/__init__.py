@@ -7,7 +7,7 @@ Agent-local MCP package: category tools + registry + client.
   browser_type, browser_scroll, download_file.
 - ``ComputerUse``: screenshot, click, type_text, press_key, scroll,
   get_active_window, list_windows, open_app.
-- ``PlanningTools``: task, question, skill (todos live in middleware).
+- ``PlanningTools``: task, question, skill, search_skills (todos live in middleware).
 - ``specs``: model-facing specs derived from docstrings + signatures
   (``MCP_TOOL_DEFS``/``MCP_TOOL_NAMES``/``TAG_NAMES``/``TOOL_TAGS``).
 - ``mcp``: thin FastMCP registry (``app.add_tool`` per tool).
@@ -40,6 +40,7 @@ from src.agent.mcp.ComputerUse import (
 from src.agent.mcp.specs import MCP_TOOL_DEFS, MCP_TOOL_NAMES, TAG_NAMES, TOOL_TAGS
 from src.agent.mcp.PlanningTools import (
     question,
+    search_skills,
     skill,
     task,
 )
@@ -94,4 +95,5 @@ __all__ = [
     "task",
     "question",
     "skill",
+    "search_skills",
 ]

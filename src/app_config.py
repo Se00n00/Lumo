@@ -102,7 +102,7 @@ DEFAULT_BACKENDS = (
 )
 
 DEFAULT_MODELS = {
-    "opencode": "subq-savant-1.5",
+    "opencode": "deepseek-v4.1-flash",
     "groq": "openai/gpt-oss-120b",
     "gemini": "gemini-3.5-flash",
     "anthropic": "claude-sonnet-4-5",

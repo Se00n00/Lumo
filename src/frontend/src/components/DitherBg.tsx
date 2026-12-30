@@ -383,5 +383,5 @@ export function DitherBg(props: { scrollId: string; light: boolean; visible?: bo
     });
   });
 
-  return <canvas ref={canvas} class={`pointer-events-none absolute inset-0 z-0 h-full w-full ${props.visible === false ? "invisible" : ""}`} aria-hidden="true" />;
+  return <canvas ref={canvas} class={`dither-bg pointer-events-none absolute inset-0 z-0 h-full w-full ${props.visible === false ? "invisible" : ""}`} aria-hidden="true" />;
 }

@@ -126,7 +126,7 @@ class PolicyGate:
         if name in ("screenshot", "click", "type_text", "scroll",
                      "get_active_window", "list_windows",
                      "open_url", "browser_click", "browser_scroll",
-                     "skill", "question", "write_todos"):
+                     "skill", "search_skills", "question", "write_todos"):
             return "allow", ""
         if name in ("write", "write_file"):
             p = _get(args, "path", "file_path")

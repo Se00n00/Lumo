@@ -55,6 +55,9 @@ LAYERS.md
 tests/
 test.py
 
+# downloaded skill packs (local only; agent finds them at runtime, never packaged)
+skills/
+
 # voice-agent JSON session memory (legacy runtime state, now XDG data dir)
 sessions/
 

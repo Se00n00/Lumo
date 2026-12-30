@@ -29,8 +29,16 @@ const BASE_STORAGE = "lumo.opencode.baseUrl";
 const SUPPRESS_ENV_STORAGE = "lumo.opencode.noenv";
 
 export const DEFAULT_OPENCODE_BASE_URL = "https://opencode.ai/inference/go/openai/v1";
-export const DEFAULT_OPENCODE_MODEL = "subq-savant-1.5";
+export const DEFAULT_OPENCODE_MODEL = "deepseek-v4.1-flash";
 export const OPENCODE_MODELS = [
+  "deepseek-v4.1-flash",
+  "hy4-flash",
+  "deepseek-v4.1-flash-free",
+  "muse-ember-1.1-free",
+  "big-pickle",
+  "mimo-v2.6-flash-free",
+  "nemotron-3.5-lightning-free",
+  "iceman-free",
   "subq-savant-1.5",
   "deepseek-v4.1-flash",
   "glm-5.3",
@@ -42,15 +50,7 @@ export const OPENCODE_MODELS = [
 ] as const;
 
 const LEGACY_BASE_URLS = new Set(["https://opencode.ai/inference/openai/v1"]);
-const LEGACY_MODELS = new Set([
-  "deepseek-v4.1-flash-free",
-  "big-pickle",
-  "mimo-v2.6-flash-free",
-  "nemotron-3.5-lightning-free",
-  "iceman-free",
-  "hy4-flash-free",
-  "subq-savant-1.4-free",
-]);
+const LEGACY_MODELS = new Set(["subq-savant-1.4-free"]);
 
 /** Generate one session id per app run; OpenCode Go requires the header. */
 function newSessionId(): string {

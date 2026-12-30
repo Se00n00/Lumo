@@ -2604,6 +2604,26 @@ body {
 .app-shell.theme-hyde .theme-wallpaper-hyde {
   background-color: #0b0e15;
   filter: brightness(var(--hyde-brightness, 1));
+  transition: filter 700ms ease, transform 700ms ease;
+}
+
+/* --- chatting: whole background goes to a complete blur, UI stays sharp --- */
+.dither-bg {
+  transition: filter 700ms ease, transform 700ms ease;
+}
+.app-shell.is-chatting.theme-hyde .theme-wallpaper-hyde {
+  filter: brightness(var(--hyde-brightness, 1)) blur(24px) saturate(1.1);
+  transform: scale(1.08);
+}
+.app-shell.is-chatting .dither-bg {
+  filter: blur(24px);
+  transform: scale(1.08);
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-shell.theme-hyde .theme-wallpaper-hyde,
+  .dither-bg {
+    transition: none;
+  }
 }
 .app-shell.theme-hyde .bub-you {
   background: var(--ui-accent) !important;

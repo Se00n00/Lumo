@@ -1,5 +1,6 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
+import { ThreadAgentStore, agentById } from "./components/AgentIsland.js";
 import { BackPanel } from "./components/BackPanel.js";
 import { BottomDock, type DockNotice } from "./components/BottomDock.js";
 import { ConnectionPanel } from "./components/ConnectionPanel.js";
@@ -10,6 +11,7 @@ import { Icon, type IconName } from "./components/Icon.js";
 import { KbdCombo } from "./components/Kbd.js";
 import { MetricsPanel } from "./components/MetricsPanel.js";
 import { ModelSelector } from "./components/ModelSelector.js";
+import { ObservabilityPanel } from "./components/ObservabilityPanel.js";
 import { Onboarding } from "./components/Onboarding.js";
 import { OpenCodePanel } from "./components/OpenCodePanel.js";
 import { ProjectBar, ProjectStore, type Project } from "./components/Projects.js";
@@ -109,7 +111,7 @@ function fmtDur(s: number): string {
 }
 
 type Recent = { id: string; name: string; ts: number };
-type BackPanelId = "metrics" | "theme" | "pair" | "settings" | "models" | "connectors";
+type BackPanelId = "metrics" | "observe" | "theme" | "pair" | "settings" | "models" | "connectors";
 type PanelConfig = {
   icon: IconName;
   title: string;
@@ -128,6 +130,14 @@ const PANEL_CONFIG: Record<BackPanelId, PanelConfig> = {
     widthClass: "max-w-5xl",
     bodyMaxClass: "max-h-[24rem]",
     outerMaxClass: "max-h-[31rem]",
+  },
+  observe: {
+    icon: "gauge",
+    title: "Observability",
+    subtitle: "Usage meters, turn counters, live agent activity and pipeline health",
+    widthClass: "max-w-5xl",
+    bodyMaxClass: "max-h-[30rem]",
+    outerMaxClass: "max-h-[37rem]",
   },
   theme: {
     icon: "palette",
@@ -249,6 +259,18 @@ function loadRecents(): Recent[] {
   }
 }
 
+/** Last 10 sent prompts, persisted so ArrowUp works across restarts. */
+function loadPromptHistory(): string[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem("lumo.promptHistory") ?? "[]") as unknown;
+    return Array.isArray(raw)
+      ? raw.filter((s): s is string => typeof s === "string" && s.trim().length > 0).slice(-10)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
 export function App() {
   const [bridgeUrl, setBridgeUrl] = createSignal(getAPI());
   const [mobile] = createSignal(isMobile());
@@ -259,12 +281,63 @@ export function App() {
   const [warmError, setWarmError] = createSignal("");
   const [sessionId, setSessionId] = createSignal(newSessionId());
   const [sessionName, setSessionName] = createSignal("New session");
+  // Per-thread agent (dynamic island): chosen before the first turn, saved
+  // per session id; fresh threads default to the top-used agent.
+  const [threadAgentId, setThreadAgentId] = createSignal(ThreadAgentStore.agentForThread(sessionId()).id);
+  const [agentUsageTick, setAgentUsageTick] = createSignal(0);
+  const rankedAgents = createMemo(() => {
+    agentUsageTick();
+    return ThreadAgentStore.sorted();
+  });
+  createEffect(() => {
+    setThreadAgentId(ThreadAgentStore.agentForThread(sessionId()).id);
+  });
   const [cwd, setCwd] = createSignal("/");
   const [msgs, setMsgs] = createSignal<Msg[]>([]);
   const [followUps, setFollowUps] = createSignal<string[]>([]);
   // Composer text lives here so attachments and /dictate can insert into
   // the island's input from the outside.
   const [input, setInput] = createSignal("");
+  // Prompt history stack: last 10 sent prompts; ArrowUp/Down walks it and
+  // restores the stashed draft past the newest entry.
+  let promptStack: string[] = loadPromptHistory();
+  let promptPtr: number | null = null;
+  let promptDraft = "";
+  function pushPrompt(text: string): void {
+    const clean = text.trim();
+    if (!clean) return;
+    if (promptStack[promptStack.length - 1] !== clean) promptStack.push(clean);
+    if (promptStack.length > 10) promptStack = promptStack.slice(-10);
+    promptPtr = null;
+    promptDraft = "";
+    try {
+      localStorage.setItem("lumo.promptHistory", JSON.stringify(promptStack));
+    } catch {
+      /* storage unavailable — stack stays in memory */
+    }
+  }
+  function historyNav(dir: 1 | -1): boolean {
+    if (promptStack.length === 0) return false;
+    if (dir < 0) {
+      if (promptPtr === null) {
+        promptDraft = input();
+        promptPtr = promptStack.length - 1;
+      } else {
+        promptPtr = Math.max(0, promptPtr - 1);
+      }
+      setInput(promptStack[promptPtr]!);
+      return true;
+    }
+    if (promptPtr === null) return false;
+    if (promptPtr < promptStack.length - 1) {
+      promptPtr += 1;
+      setInput(promptStack[promptPtr]!);
+    } else {
+      promptPtr = null;
+      setInput(promptDraft);
+    }
+    return true;
+  }
   const [attachments, setAttachments] = createSignal<AttachmentRef[]>([]);
   const [busy, setBusy] = createSignal(false);
   const [phase, setPhase] = createSignal("idle");
@@ -398,7 +471,7 @@ export function App() {
   /** Open one back-panel section below the bar, or close it when active. */
   function togglePanel(name: BackPanelId): void {
     setBackPanel((cur) => (cur === name ? null : name));
-    if (name === "metrics") void refresh();
+    if (name === "metrics" || name === "observe") void refresh();
     if (name === "theme") void refreshHyde();
   }
 
@@ -413,7 +486,7 @@ export function App() {
     const id = backPanel();
     if (!id) return null;
     const meta =
-      id === "metrics"
+      id === "metrics" || id === "observe"
         ? metrics()
           ? "live"
           : "waiting"
@@ -896,6 +969,8 @@ export function App() {
   // Live chain-of-thought card: placeholder message id + streamed run snapshot.
   const [liveCotId, setLiveCotId] = createSignal<string | null>(null);
   const [liveRun, setLiveRun] = createSignal<CotRun | null>(null);
+  // Last finished run, kept for the observability panel after the live card freezes.
+  const [lastRun, setLastRun] = createSignal<CotRun | null>(null);
   const [liveSpeak, setLiveSpeak] = createSignal(0);
   let liveTracker: LiveRun | null = null;
   let liveCotSid = "";
@@ -981,6 +1056,7 @@ export function App() {
     if (tracker && tracker.hasContent()) {
       tracker.finish(state);
       const snap = tracker.snapshot();
+      setLastRun(snap);
       setMsgs((ms) => ms.map((m) => (m.id === id ? { ...m, run: snap } : m)));
       const sid = liveCotSid || sessionId();
       if (sid && sid !== SAMPLE_SID) void saveCot(sid, snap);
@@ -1356,10 +1432,11 @@ export function App() {
         role: m.who === "you" ? "user" : "assistant",
         content: m.text,
       }));
+    const agent = agentById(threadAgentId());
     const payload: OpenCodeMessage[] = [
       {
         role: "system",
-        content: "You are Lumo, a concise, helpful assistant. Answer clearly in plain markdown and stay focused on the user's request.",
+        content: `You are Lumo, a concise, helpful assistant. For this thread you are the ${agent.name} agent (${agent.blurb}; skills: ${agent.skills.join(", ")}). Answer clearly in plain markdown and stay focused on the user's request.`,
       },
       ...history.slice(-24),
     ];
@@ -1405,6 +1482,9 @@ export function App() {
       await runCommand(text);
       return;
     }
+    ThreadAgentStore.recordUse(threadAgentId());
+    setAgentUsageTick((t) => t + 1);
+    pushPrompt(text);
     if (standalone()) {
       await sendStandalone(text);
       return;
@@ -1454,6 +1534,8 @@ export function App() {
   /** Toggles + dropdowns become trailing directives on the outgoing turn. */
   function withDirectives(text: string): string {
     const parts: string[] = [];
+    const agent = agentById(threadAgentId());
+    parts.push(`act as the ${agent.name} agent for this thread, leaning on your skills: ${agent.skills.join(", ")}`);
     if (deepSearch()) parts.push("consult web search tools for current information");
     if (think()) parts.push("think step by step before acting");
     if (codeMode()) parts.push("use code execution tools to verify your work when helpful");
@@ -1800,6 +1882,117 @@ export function App() {
 
   // Centered until the first real turn; docked at the bottom afterwards.
   const hasReal = createMemo(() => msgs().some((m) => m.who === "you" || m.who === "agent"));
+
+  /** Pick this thread's agent from the island (locked once the thread starts). */
+  function selectThreadAgent(id: string): void {
+    if (hasReal()) return;
+    ThreadAgentStore.selectForThread(sessionId(), id);
+    setThreadAgentId(id);
+  }
+
+  /** One-line live activity for the agent island while a turn executes. */
+  const liveActivity = createMemo(() => {
+    if (!busy()) return "";
+    const run = liveRun();
+    if (run) {
+      for (let i = run.runs.length - 1; i >= 0; i--) {
+        const agents = run.runs[i]!.agents;
+        for (let j = agents.length - 1; j >= 0; j--) {
+          const a = agents[j]!;
+          if ((a.state ?? "queued") === "working") {
+            const task = (a.task || a.name || "").replace(/\s+/g, " ").trim();
+            return task ? `${run.runs[i]!.title}: ${task}` : `${run.runs[i]!.title} working`;
+          }
+        }
+      }
+    }
+    const p = phase();
+    if (p === "thinking") return "Thinking";
+    if (p === "streaming") return "Streaming reply";
+    if (p === "stopping") return "Stopping";
+    return "Working";
+  });
+
+  /** Run shown in observability: live, else last finished, else thread's latest trace. */
+  const observeRun = createMemo<CotRun | null>(() => {
+    const live = liveRun();
+    if (live) return live;
+    const last = lastRun();
+    if (last) return last;
+    const list = msgs();
+    for (let i = list.length - 1; i >= 0; i--) {
+      if (list[i]!.run) return list[i]!.run!;
+    }
+    return null;
+  });
+
+  /** Per-run step-kind seconds for the Bencho stacked-bars card. */
+  const runBars = createMemo(() => {
+    const bars: { label: string; vals: number[] }[] = [];
+    for (const m of msgs()) {
+      const run = m.run;
+      if (!run) continue;
+      const vals = [0, 0, 0, 0];
+      for (const r of run.runs) {
+        for (const a of r.agents) {
+          if (!a.startedAt || !a.endedAt) continue;
+          const idx = a.kind === "thought" ? 0 : a.kind === "handoff" ? 2 : a.kind === "other" ? 3 : 1;
+          vals[idx]! += Math.max(0, (a.endedAt - a.startedAt) / 1000);
+        }
+      }
+      if (vals.some((v) => v > 0)) {
+        bars.push({ label: run.title || "Run", vals: vals.map((v) => Math.round(v * 10) / 10) });
+      }
+    }
+    return bars.slice(-20);
+  });
+
+  /** Estimated chat-history tokens (backend budget estimator: chars / 3.5). */
+  const chatTokensEst = createMemo(() =>
+    Math.round(
+      msgs().reduce((a, m) => a + (m.who === "you" || m.who === "agent" ? m.text.length / 3.5 : 0), 0),
+    ),
+  );
+
+  /** Global token usage by day (UIArc heatmap): recents x history, chars/3.5. */
+  const [tokenDays, setTokenDays] = createSignal<{ date: string; count: number }[]>([]);
+  async function loadTokenDays(): Promise<void> {
+    const byDay = new Map<string, number>();
+    const dayKey = (ts: number) => {
+      const d = new Date(ts);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    };
+    for (const r of recents()) {
+      if (r.id === SAMPLE_SID) continue;
+      let tokens = 0;
+      if (!standalone() && getAPI()) {
+        try {
+          const h = await fetchHistory(r.id);
+          tokens = h.messages.reduce((a, m) => a + (m.content?.length ?? 0) / 3.5, 0);
+        } catch {
+          /* backend down — local history below */
+        }
+      }
+      if (!tokens) {
+        const local = loadLocalHistory(r.id);
+        if (local) tokens = local.messages.reduce((a, m) => a + (((m as unknown as { content?: string; text?: string }).content ?? (m as unknown as { text?: string }).text ?? "").length) / 3.5, 0);
+      }
+      if (tokens > 0) byDay.set(dayKey(r.ts), (byDay.get(dayKey(r.ts)) ?? 0) + tokens);
+    }
+    const days: { date: string; count: number }[] = [];
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    for (let i = 181; i >= 0; i--) {
+      const key = dayKey(today.getTime() - i * 86_400_000);
+      days.push({ date: key, count: Math.round(byDay.get(key) ?? 0) });
+    }
+    setTokenDays(days);
+  }
+  /* reload on every open: a load raced against a running turn reads empty history */
+  createEffect(() => {
+    if (backPanel() !== "observe") return;
+    void loadTokenDays();
+  });
   const chatMsgs = createMemo(() => msgs().filter((m) => m.who !== "sys" && m.who !== "err"));
   const notices = createMemo(() => msgs().filter((m) => m.who === "sys" || m.who === "err"));
 
@@ -1808,51 +2001,12 @@ export function App() {
     setMsgs((ms) => ms.filter((m) => m.id !== id));
   }
 
-  /** Centered bottom notices: live warnings plus sys/err transcript lines. */
-  const dockNotices = createMemo<DockNotice[]>(() => {
-    const out: DockNotice[] = [];
-    if (!bridgeOk() && mobile() && !!bridgeUrl() && sessionId() !== SAMPLE_SID && hasReal()) {
-      out.push({
-        id: "bridge-down",
-        tone: "warning",
-        text: `PC ${bridgeUrl()} unreachable — continuing with standalone OpenCode chat.`,
-        actionLabel: "Reconnect",
-        onAction: () => setBackPanel("settings"),
-      });
-    }
-    if (bridgeOk() && (warming() || (!agentLoaded() && !warmError()))) {
-      out.push({
-        id: "warming",
-        tone: "info",
-        text: "Backend is warming — first run downloads the local voice models. This can take a few minutes.",
-      });
-    }
-    if (bridgeOk() && warmError()) {
-      out.push({
-        id: "warm-error",
-        tone: "error",
-        text: `Backend warm failed: ${warmError()}`,
-      });
-    }
-    if (standalone() && !localHasKey()) {
-      out.push({
-        id: "opencode-key",
-        tone: "warning",
-        text: "Add an OpenCode API key in Settings to start chatting.",
-        actionLabel: "Open settings",
-        onAction: () => setBackPanel("settings"),
-      });
-    }
-    for (const m of notices()) {
-      out.push({
-        id: `msg-${m.id}`,
-        tone: m.who === "err" ? "error" : "info",
-        text: m.text,
-        onDismiss: () => dismissNotice(m.id),
-      });
-    }
-    return out;
-  });
+  /**
+   * Bottom notices are intentionally never shown to the user (turn-cancelled,
+   * warming, TTS/backend warnings, sys/err lines): they stay recorded in the
+   * transcript data only. Permission (HITL) cards still render via BottomDock.
+   */
+  const dockNotices = createMemo<DockNotice[]>(() => []);
 
   const [modelRestored, setModelRestored] = createSignal(false);
 
@@ -1884,7 +2038,11 @@ export function App() {
         />
         <AskCard
           value={input()}
-          onInput={setInput}
+          onInput={(v) => {
+            promptPtr = null;
+            setInput(v);
+          }}
+          onHistory={(dir) => historyNav(dir)}
           onSubmit={() => void sendText(input())}
           onStop={stopTurn}
           busy={busy()}
@@ -1949,7 +2107,7 @@ export function App() {
     <div
       class={`app-shell flex h-[100dvh] w-screen flex-col overflow-hidden ${themeClass()} ${
         mode() === "light" ? "theme-light" : "mode-dark"
-      }`}
+      } ${hasReal() ? "is-chatting" : ""}`}
       style={hydeRootStyle()}
     >
       <div class="stage flex min-h-0 w-full flex-1 overflow-hidden rounded-none">
@@ -1978,6 +2136,7 @@ export function App() {
           <div aria-hidden="true" data-erase="" data-erase-pad="0" data-erase-strength="3" class="pointer-events-none absolute inset-x-0 top-0 h-[200px]" />
         </Show>
 
+
         <div
           id="hero-scroll"
           class="thin-scroll relative z-10 min-h-0 flex-1 overflow-y-auto"
@@ -1995,27 +2154,6 @@ export function App() {
           </Show>
 
           <Show when={hasReal()}>
-
-          <Show when={busy()}>
-            <div class="mx-auto mt-3 flex max-w-4xl items-center justify-center gap-2.5 px-6">
-              <span class="relative flex h-2 w-2">
-                <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
-              </span>
-              <p class="animate-pulse text-xs text-white/60">agent is executing · {phase()}…</p>
-              <button
-                onClick={stopTurn}
-                title="Stop the running turn"
-                aria-label="Stop the running turn"
-                class="flex items-center gap-1.5 rounded-full bg-red-500/90 px-3 py-1 text-xs font-semibold text-white transition hover:bg-red-500 active:scale-95"
-              >
-                <svg viewBox="0 0 20 20" class="h-3 w-3" fill="currentColor" aria-hidden="true">
-                  <rect x="5" y="5" width="10" height="10" rx="2" />
-                </svg>
-                Stop
-              </button>
-            </div>
-          </Show>
 
             <Show when={showHistory()}>
               <div class="mx-auto mt-4 w-full px-6 pb-2 md:max-w-4xl md:px-0">
@@ -2117,6 +2255,26 @@ export function App() {
                 <Show when={backPanel() === "metrics"}>
                   <MetricsPanel hist={hist()} metrics={metrics()} ctx={ctxPct()} legs={legs()} />
                 </Show>
+                <Show when={backPanel() === "observe"}>
+                  <ObservabilityPanel
+                    title={sessionName()}
+                    metrics={metrics()}
+                    ctx={ctxPct()}
+                    legs={legs()}
+                    liveRun={observeRun()}
+                    busy={busy()}
+                    activity={liveActivity()}
+                    agentId={threadAgentId()}
+                    agentName={agentById(threadAgentId()).name}
+                    dark={mode() === "dark"}
+                    agentTurns={rankedAgents().map((a) => ({ name: a.name, amount: a.uses, hue: a.color }))}
+                    hist={hist()}
+                    runBars={runBars()}
+                    chatTokens={chatTokensEst()}
+                    tokenDays={tokenDays()}
+                    onRefresh={() => void refresh()}
+                  />
+                </Show>
                 <Show when={backPanel() === "theme"}>
                   <ThemePanel
                     mode={mode()}
@@ -2211,6 +2369,17 @@ export function App() {
             }`}
           >
             <Icon name="activity" />
+          </button>
+          <button
+            title={backPanel() === "observe" ? "Collapse observability panel" : "Open observability panel"}
+            aria-label={backPanel() === "observe" ? "Collapse observability panel" : "Open observability panel"}
+            aria-expanded={backPanel() === "observe"}
+            onClick={() => togglePanel("observe")}
+            class={`winbar-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors duration-200 hover:bg-white/10 hover:text-white sm:h-8 sm:w-8 ${
+              backPanel() === "observe" ? "bg-white/10 text-white" : "text-white/70"
+            }`}
+          >
+            <Icon name="gauge" />
           </button>
           <button
             title={mode() === "light" ? "Switch to dark" : "Switch to light"}

@@ -17,12 +17,14 @@ is per server process (stdio servers persist for the session; a
 server restart clears it).
 """
 import os as _os
+import re as _re
 import threading as _threading
 
 __all__ = [
     "task",
     "question",
     "skill",
+    "search_skills",
 ]
 
 
@@ -147,7 +149,7 @@ def question(action: str = "pending", id: str = "", question: str = "",
 
 
 def _skill_bases() -> list:
-    """Candidate skill roots (repo, workdir, user config)."""
+    """Candidate skill roots (repo, downloaded collections, workdir, user config)."""
     roots = []
     try:
         here = _os.path.abspath(__file__)
@@ -211,3 +213,106 @@ def skill(name: str = "") -> str:
         return f"error: no skill {want!r} (available: {avail})"[:500]
     except Exception as exc:
         return f"error: skill failed ({exc})"[:300]
+
+
+class SkillCatalog:
+    """Searchable index over every installed SKILL.md.
+
+    Entries come from all roots in :func:`_skill_bases` — the repo's own
+    ``skills/``, the downloaded ``claude-skills/`` (anthropics/skills) and
+    ``grok-skills/`` (grok-bot.directory app packs), the workdir and the
+    user config. The scan is cached per root-listing state, so repeat
+    searches within a turn do not re-read hundreds of files.
+    ..
+    """
+
+    def __init__(self) -> None:
+        self._key: tuple = ()
+        self._entries: list[dict] = []
+
+    def _scan_key(self) -> tuple:
+        """Cache key from root directory mtimes (catches added skills)."""
+        key = []
+        for base in _skill_bases():
+            try:
+                key.append((base, _os.stat(base).st_mtime_ns))
+            except OSError:
+                key.append((base, 0))
+        return tuple(key)
+
+    def entries(self) -> list[dict]:
+        """All installed skills with collection, name, description, path."""
+        key = self._scan_key()
+        if key == self._key and self._entries:
+            return self._entries
+        out: list[dict] = []
+        seen: set = set()
+        for base in _skill_bases():
+            try:
+                names = sorted(_os.listdir(base))
+            except OSError:
+                continue
+            collection = _os.path.basename(base.rstrip(_os.sep)) or base
+            for entry in names:
+                path = _os.path.join(base, entry, "SKILL.md")
+                if entry in seen or not _os.path.isfile(path):
+                    continue
+                seen.add(entry)
+                name, desc, body = entry, "", ""
+                try:
+                    with open(path, encoding="utf-8", errors="replace") as f:
+                        body = f.read(6000)
+                except OSError:
+                    pass
+                for line in body.splitlines():
+                    low = line.strip().lower()
+                    if low.startswith("name:"):
+                        name = line.split(":", 1)[1].strip().strip('"').strip() or entry
+                    elif low.startswith("description:"):
+                        desc = line.split(":", 1)[1].strip().strip('"').strip()
+                        break
+                out.append({"name": name, "desc": desc[:200], "body": body,
+                            "collection": collection, "path": path})
+        self._key, self._entries = key, out
+        return out
+
+    def search(self, query: str, limit: int = 8) -> list[dict]:
+        """Best-matching skills for a task query (name > desc > body)."""
+        words = [w for w in _re.findall(r"[a-z0-9][a-z0-9\-]{1,}", str(query or "").lower())]
+        scored = []
+        for e in self.entries():
+            name_low = e["name"].lower()
+            desc_low = e["desc"].lower()
+            body_low = e["body"].lower()
+            score = 0.0
+            for w in words:
+                if w in name_low:
+                    score += 5.0
+                if w == name_low:
+                    score += 5.0
+                score += 2.0 * desc_low.count(w)
+                score += min(10, body_low.count(w)) * 0.5
+            if score > 0:
+                scored.append({**e, "score": score})
+        scored.sort(key=lambda e: (-e["score"], e["name"]))
+        return scored[:max(1, int(limit or 8))]
+
+
+_CATALOG = SkillCatalog()
+
+
+def search_skills(query: str = "") -> str:
+    """Search installed skills for a specialized multi-step workflow only; skip simple tasks you can do directly."""
+    try:
+        hits = _CATALOG.search(str(query or ""))
+        if not hits:
+            return f"(no skills match {query!r}; call skill with no name to list all)"
+        lines = [f"top skills for {query!r}:"]
+        for h in hits:
+            desc = h["desc"] or "(no description)"
+            lines.append(f"- {h['name']} [{h['collection']}]: {desc}")
+        lines.append("load the best one with skill(name), then delegate it via "
+                     "task(subagent_type=\"skilled\", description=\"SKILL:\\n<instructions>\\nTASK:\\n<step>\")")
+        return "\n".join(lines)[:4000]
+    except Exception as exc:
+        return f"error: search_skills failed ({exc})"[:300]

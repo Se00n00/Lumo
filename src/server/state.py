@@ -143,10 +143,10 @@ MODEL_PROFILES = {
     },
     "opencode": {
         "name": "opencode",
-        "label": "subq-savant-1.5",
-        "model": "subq-savant-1.5",
+        "label": "DeepSeek V4.1 Flash 1214",
+        "model": "deepseek-v4.1-flash",
         "backend": "opencode",
-        "desc": "OpenCode API via LangChain (auto-reads OpenCode login or key)",
+        "desc": "OpenCode Go via LangChain (auto-reads OpenCode login or key)",
         "ready": True,
     },
     "github_copilot": {

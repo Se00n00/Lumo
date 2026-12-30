@@ -236,6 +236,7 @@ type MenuId = "plus" | "model" | null;
 export function AskCard(props: {
   value: string;
   onInput: (v: string) => void;
+  onHistory?: (dir: 1 | -1) => boolean;
   onSubmit: () => void;
   onStop: () => void;
   busy: boolean;
@@ -302,6 +303,14 @@ export function AskCard(props: {
         e.preventDefault();
         setMenu(null);
       }
+      return;
+    }
+    if ((e.key === "ArrowUp" || e.key === "ArrowDown") && props.onHistory) {
+      const ta = e.currentTarget as HTMLTextAreaElement;
+      const before = ta.value.slice(0, ta.selectionStart ?? 0);
+      const after = ta.value.slice(ta.selectionEnd ?? 0);
+      const atEdge = e.key === "ArrowUp" ? !before.includes("\n") : !after.includes("\n");
+      if (atEdge && props.onHistory(e.key === "ArrowUp" ? -1 : 1)) e.preventDefault();
       return;
     }
     if (e.key === "Enter" && !e.shiftKey) {
@@ -803,10 +812,7 @@ export function Transcript(props: {
                     </div>
                   }
                 >
-                  <div id={`msg-${m.id}`} class="bub-you rounded-2xl bg-[#1b1c22]/70 px-4 py-3 text-sm text-white">
-                    <div class="mb-0.5 text-[10px] uppercase tracking-widest opacity-60">
-                      <span>You</span>
-                    </div>
+                  <div id={`msg-${m.id}`} class="bub-you ml-auto w-fit max-w-[78%] rounded-2xl rounded-br-md bg-[#1b1c22]/70 px-3 py-2 text-sm leading-snug text-white">
                     <Markdown text={m.text} />
                     <Show when={(m.attachments?.length ?? 0) > 0}>
                       <AttachmentCards

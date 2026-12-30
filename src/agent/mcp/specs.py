@@ -57,6 +57,7 @@ TOOL_TAGS = {
     "task": ("ShellUse",),
     "question": ("Main",),
     "skill": ("Main",),
+    "search_skills": ("Main",),
 }
 
 _JSON_TYPES = {str: "string", int: "integer", float: "number", bool: "boolean"}

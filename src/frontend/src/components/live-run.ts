@@ -18,6 +18,17 @@ export function shortText(raw: string, max = MAX_TASK): string {
 
 /** Turn one tool-call argument object into a short human task line. */
 function argSummary(action: Record<string, unknown>): string {
+  const op = String(action.action ?? action.op ?? action.tool ?? "");
+  if (op === "write_todos") {
+    const raw = Array.isArray(action.todos) ? action.todos : undefined;
+    const texts = (raw ?? [])
+      .map((t) => (typeof t === "string" ? t : String((t as { content?: unknown })?.content ?? "")))
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (texts.length) return shortText(texts.join(" · "));
+    const hits = [...JSON.stringify(action).matchAll(/"content"\s*:\s*"([^"]+)"/g)].map((m) => m[1]!);
+    if (hits.length) return shortText(hits.join(" · "));
+  }
   for (const key of ["description", "command", "path", "query", "url", "prompt", "task", "text", "pattern"]) {
     const value = action[key];
     if (typeof value === "string" && value.trim()) return shortText(value);
@@ -90,7 +101,10 @@ export class LiveRun {
   private completeThinking(): void {
     if (!this.planner || !this.thinkingId) return;
     const agent = this.planner.agents.find((item) => item.id === this.thinkingId);
-    if (agent) agent.state = "done";
+    if (agent) {
+      agent.state = "done";
+      agent.endedAt = Date.now();
+    }
     this.thinkingId = null;
   }
 
@@ -111,15 +125,24 @@ export class LiveRun {
     return null;
   }
 
-  /** Record the planner's thinking state without storing its content. */
-  thinking(text: string, _append: boolean): void {
+  /** Record the planner's thinking, keeping its text (tail-capped) as detail. */
+  thinking(text: string, append: boolean): void {
     const piece = String(text || "");
     if (!piece.trim() && !this.thinkingId) return;
     this.dirty = true;
     const planner = this.ensurePlanner();
-    if (this.thinkingId) return;
+    if (this.thinkingId) {
+      const agent = planner.agents.find((item) => item.id === this.thinkingId);
+      if (agent) {
+        agent.detail = ((append ? (agent.detail ?? "") : "") + piece).slice(-2000);
+      }
+      return;
+    }
     const id = this.nextId("think");
-    planner.agents.push({ id, name: "thinking", task: "Thinking", state: "working", kind: "thought" });
+    planner.agents.push({
+      id, name: "thinking", task: "Thinking", state: "working", kind: "thought",
+      startedAt: Date.now(), detail: piece.slice(-2000),
+    });
     this.thinkingId = id;
   }
 
@@ -130,12 +153,15 @@ export class LiveRun {
     const planner = this.ensurePlanner();
     this.completeThinking();
     if (!planner.agents.some((agent) => agent.kind === "thought")) {
+      const now = Date.now();
       planner.agents.push({
         id: this.nextId("think"),
         name: "thinking",
         task: "Thinking",
         state: "done",
         kind: "thought",
+        startedAt: now,
+        endedAt: now,
       });
     }
     if (name === "task") {
@@ -147,13 +173,19 @@ export class LiveRun {
         id: leadId,
         title: roleTitle(type),
         lead: { id: type, name: type },
-        agents: [{ id: taskId, name: type, task: shortText(description) || "Delegated task", state: "working", kind: "handoff" }],
+        agents: [{ id: taskId, name: type, task: shortText(description) || "Delegated task", state: "working", kind: "handoff", startedAt: Date.now() }],
       });
       this.stack.push(taskId);
       return;
     }
+    const summary = argSummary(action) || "Running";
+    /* identical todo lists are one step, not a new one: the planner
+       re-emitting the same write_todos must not stack duplicates */
+    if (name === "write_todos" && planner.agents.some((a) => a.name === "write_todos" && a.task === summary)) {
+      return;
+    }
     const id = this.nextId("step");
-    planner.agents.push({ id, name, task: argSummary(action) || "Running", state: "working", kind: "tool" });
+    planner.agents.push({ id, name, task: summary, state: "working", kind: "tool", startedAt: Date.now() });
     this.stack.push(id);
   }
 
@@ -166,6 +198,7 @@ export class LiveRun {
     const found = this.findAgent(id);
     if (!found) return;
     found.agent.state = "done";
+    found.agent.endedAt = Date.now();
     if (this.planner && found.run.id !== this.planner.id) {
       const preview = shortText(text, 56);
       if (preview) found.run.result = preview;
@@ -178,6 +211,7 @@ export class LiveRun {
       task: "Thinking",
       state: "working",
       kind: "thought",
+      startedAt: Date.now(),
     });
     this.thinkingId = thoughtId;
   }
@@ -191,6 +225,7 @@ export class LiveRun {
       const found = this.findAgent(id);
       if (!found) return;
       found.agent.state = "done";
+      found.agent.endedAt = Date.now();
       if (this.planner && found.run.id !== this.planner.id) {
         found.run.result = shortText(`Blocked: ${reason}`, 56);
       }
@@ -203,6 +238,8 @@ export class LiveRun {
       task: shortText(reason) || "Action blocked",
       state: "done",
       kind: "other",
+      startedAt: Date.now(),
+      endedAt: Date.now(),
     });
   }
 
@@ -215,7 +252,10 @@ export class LiveRun {
     this.completeThinking();
     for (const run of this.runs) {
       for (const agent of run.agents) {
-        if ((agent.state ?? "queued") === "working") agent.state = "done";
+        if ((agent.state ?? "queued") === "working") {
+          agent.state = "done";
+          agent.endedAt = Date.now();
+        }
       }
     }
     this.stack = [];

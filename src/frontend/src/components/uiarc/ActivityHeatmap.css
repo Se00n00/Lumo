@@ -1,0 +1,118 @@
+/* Activity heatmap (Solid port of UIArc's block, MIT) */
+.ahm-root {
+  --ahm-surface: var(--fill-slab, #262626);
+  --ahm-accent: #34d399;
+  --level-0: color-mix(in srgb, #ffffff 7%, var(--ahm-surface));
+  --level-1: color-mix(in srgb, var(--ahm-accent) 28%, var(--level-0));
+  --level-2: color-mix(in srgb, var(--ahm-accent) 52%, var(--level-0));
+  --level-3: color-mix(in srgb, var(--ahm-accent) 76%, var(--level-0));
+  --level-4: var(--ahm-accent);
+  position: relative;
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  color: var(--fill-on, #ffffff);
+  font-family: var(--font-ui);
+}
+.ahm-summary { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; row-gap: 4px; }
+.ahm-total { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.ahm-period { font-size: 13px; color: color-mix(in srgb, var(--fill-on, #ffffff) 55%, var(--ahm-surface)); }
+.ahm-caption { font-size: 11px; color: color-mix(in srgb, var(--fill-on, #ffffff) 50%, var(--ahm-surface)); }
+.ahm-roll { display: inline-flex; }
+.ahm-digit { display: inline-block; animation: ahm-pop 420ms cubic-bezier(0.34, 1.45, 0.64, 1) both; }
+@keyframes ahm-pop {
+  from { transform: translateY(0.18em); opacity: 0; filter: blur(2px); }
+  to { transform: translateY(0); opacity: 1; filter: blur(0); }
+}
+.ahm-scroll { overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+.ahm-months { position: relative; height: 16px; margin-left: 0; font-size: 10px; color: color-mix(in srgb, var(--fill-on, #ffffff) 50%, var(--ahm-surface)); }
+.ahm-month { position: absolute; top: 0; white-space: nowrap; }
+.ahm-body { display: flex; gap: 6px; width: max-content; }
+.ahm-weekdays {
+  display: grid;
+  grid-template-rows: repeat(7, 11px);
+  gap: 3px;
+  width: 24px;
+  flex: none;
+  font-size: 9px;
+  line-height: 11px;
+  color: color-mix(in srgb, var(--fill-on, #ffffff) 45%, var(--ahm-surface));
+}
+.ahm-weekdays span { grid-column: 1; }
+.ahm-grid { display: flex; gap: 3px; }
+.ahm-week { display: flex; flex-direction: column; gap: 3px; }
+.ahm-cell {
+  display: block;
+  width: 11px;
+  height: 11px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: var(--level-0);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 220ms ease, opacity 200ms ease, transform 280ms cubic-bezier(0.34, 1.45, 0.64, 1);
+  animation: ahm-wave 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--d, 0ms);
+}
+.ahm-grid[data-reveal="hidden"] .ahm-cell { animation-play-state: paused; opacity: 0; }
+.ahm-cell[data-level="1"] { background: var(--level-1); }
+.ahm-cell[data-level="2"] { background: var(--level-2); }
+.ahm-cell[data-level="3"] { background: var(--level-3); }
+.ahm-cell[data-level="4"] { background: var(--level-4); }
+.ahm-cell:hover, .ahm-cell:focus-visible { outline: 1.5px solid color-mix(in srgb, var(--fill-on, #ffffff) 55%, transparent); outline-offset: 1px; }
+.ahm-empty { background: transparent; pointer-events: none; animation: none; }
+@keyframes ahm-wave {
+  from { transform: scale(0.4); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.ahm-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  font-size: 11px;
+  color: color-mix(in srgb, var(--fill-on, #ffffff) 50%, var(--ahm-surface));
+}
+.ahm-swatch {
+  display: grid;
+  width: 15px;
+  height: 20px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.ahm-swatch::before { content: ""; width: 11px; height: 11px; border-radius: 3px; background: var(--level-0); }
+.ahm-swatch[data-level="1"]::before { background: var(--level-1); }
+.ahm-swatch[data-level="2"]::before { background: var(--level-2); }
+.ahm-swatch[data-level="3"]::before { background: var(--level-3); }
+.ahm-swatch[data-level="4"]::before { background: var(--level-4); }
+.ahm-swatch:hover::before, .ahm-swatch:focus-visible::before { outline: 1.5px solid color-mix(in srgb, var(--fill-on, #ffffff) 55%, transparent); outline-offset: 1px; }
+.ahm-tip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--fill-on, #ffffff);
+  color: var(--ahm-surface);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  white-space: nowrap;
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+.ahm-tip-primary { font-size: 12px; font-weight: 600; line-height: 1.35; }
+.ahm-tip-secondary { font-size: 11px; line-height: 1.35; opacity: 0.65; }
+@media (prefers-reduced-motion: reduce) {
+  .ahm-cell, .ahm-digit { animation: none; }
+  .ahm-tip { transition: none; }
+}

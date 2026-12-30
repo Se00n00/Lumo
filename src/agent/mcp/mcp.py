@@ -71,6 +71,7 @@ app.add_tool(_C.open_app, name="open_app", meta=_tags("open_app"))
 app.add_tool(_P.task, name="task", meta=_tags("task"))
 app.add_tool(_P.question, name="question", meta=_tags("question"))
 app.add_tool(_P.skill, name="skill", meta=_tags("skill"))
+app.add_tool(_P.search_skills, name="search_skills", meta=_tags("search_skills"))
 
 
 if __name__ == "__main__":

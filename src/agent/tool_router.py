@@ -96,6 +96,7 @@ ROUTING_BLURBS: dict[str, str] = {
     "task": "Run background work: launch a command, poll its output.",
     "question": "Clarify with the user: ask, answer, or list pending.",
     "skill": "Load a skill by name to follow its workflow.",
+    "search_skills": "Search installed skills only for specialized multi-step workflows direct tools cannot do; skip simple tasks.",
 }
 
 ALL_TOOL_DEFS = TERMINAL_TOOLS = list(MCP_TOOL_DEFS)
@@ -149,6 +150,8 @@ ROUTE_KEYWORDS: dict[str, tuple[str, ...]] = {
     "write_todos": ("todo", "todos", "plan", "checklist", "task list"),
     "question": ("question", "ask", "clarify", "confirmation"),
     "skill": ("skill", "SKILL.md"),
+    "search_skills": ("search skills", "find a skill", "best skill",
+                      "which skill", "skill for"),
 }
 """Intent keywords per op. Matched case-insensitively on word boundaries."""
 
